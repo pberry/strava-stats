@@ -71,16 +71,60 @@ def test_activity_shows_details():
 
 
 def test_activity_name_links_to_strava():
-    """Each activity name is a markdown link to its Strava activity page."""
+    """Each activity name is an HTML link to its Strava activity page."""
     report = format_weekly_report(
         _sample_activities(),
         start_date='2026-02-17',
         end_date='2026-02-23',
     )
 
-    assert "[Morning Run](https://www.strava.com/activities/1)" in report
-    assert "[Trail Hike](https://www.strava.com/activities/2)" in report
-    assert "[Evening Run](https://www.strava.com/activities/3)" in report
+    assert '<a href="https://www.strava.com/activities/1">Morning Run</a>' in report
+    assert '<a href="https://www.strava.com/activities/2">Trail Hike</a>' in report
+    assert '<a href="https://www.strava.com/activities/3">Evening Run</a>' in report
+
+
+def test_output_is_html_not_markdown():
+    """Report is HTML: headings, list markup, and links use tags, not markdown syntax."""
+    report = format_weekly_report(
+        _sample_activities(),
+        start_date='2026-02-17',
+        end_date='2026-02-23',
+    )
+
+    assert "<h1>" in report
+    assert "<ul>" in report
+    assert "<li>" in report
+    assert not report.startswith("# ")
+    assert "](https://www.strava.com" not in report
+
+
+def test_groups_activities_by_type_with_h2_headings():
+    """Each activity type gets its own h2 heading."""
+    report = format_weekly_report(
+        _sample_activities(),
+        start_date='2026-02-17',
+        end_date='2026-02-23',
+    )
+
+    assert "<h2>Runs</h2>" in report
+    assert "<h2>Hikes</h2>" in report
+
+
+def test_activities_appear_under_their_type_heading():
+    """Activities are grouped under their type's heading, not interleaved by date."""
+    report = format_weekly_report(
+        _sample_activities(),
+        start_date='2026-02-17',
+        end_date='2026-02-23',
+    )
+
+    runs_index = report.index("<h2>Runs</h2>")
+    hikes_index = report.index("<h2>Hikes</h2>")
+    morning_run_index = report.index("Morning Run")
+    evening_run_index = report.index("Evening Run")
+    trail_hike_index = report.index("Trail Hike")
+
+    assert runs_index < morning_run_index < evening_run_index < hikes_index < trail_hike_index
 
 
 def test_converts_meters_to_miles():
@@ -169,3 +213,21 @@ def test_empty_activities():
     )
 
     assert "No activities this week." in report
+
+
+def test_displays_pacific_date_not_utc_date():
+    """Activity at 4 PM Pacific Mar 1 (stored as Mar 2 UTC) displays as Sun 03/01."""
+    activities = [{
+        'activity_id': 17571196464,
+        'name': 'Afternoon Row',
+        'date': '2026-03-02T00:08:22Z',
+        'type': 'Rowing',
+        'distance': 0.0,
+        'time': 1800,
+        'elevation': 0.0,
+    }]
+
+    report = format_weekly_report(activities, start_date='2026-02-23', end_date='2026-03-01')
+
+    assert "Sun 03/01" in report
+    assert "03/02" not in report

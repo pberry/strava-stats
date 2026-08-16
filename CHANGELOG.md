@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `weekly_post.py` now prints the report to stdout by default; posting to WordPress requires the new `--post-to-wordpress` flag (previously posting was the default, gated by an opt-in `--dry-run`)
+- Weekly report output is now HTML (generated directly by `weekly_report.py`), grouped under an `<h2>` heading per activity type, instead of a flat markdown list
+- `wordpress.create_post()` now sends `content` straight through instead of converting markdown to HTML; the now-unused `_markdown_to_html()` helper was removed
+
 ## [0.3.0] - 2026-02-28
 
 ### Added

@@ -1,20 +1,17 @@
 """WordPress client for posting via REST API."""
 import os
-import re
 import requests
 from dotenv import load_dotenv
 
 
 def create_post(wp_url, username, app_password, title, content):
-    """Create a published post on WordPress."""
-    html_content = _markdown_to_html(content)
-
+    """Create a published post on WordPress. `content` must already be HTML."""
     response = requests.post(
         f"{wp_url}/wp-json/wp/v2/posts",
         auth=(username, app_password),
         json={
             'title': title,
-            'content': html_content,
+            'content': content,
             'status': 'publish',
         },
     )
@@ -54,48 +51,3 @@ def load_wp_credentials(env_file='.env'):
         'username': username,
         'app_password': app_password,
     }
-
-
-def _markdown_to_html(markdown):
-    """Convert simple markdown subset to HTML."""
-    lines = markdown.split('\n')
-    html_lines = []
-    in_list = False
-
-    for line in lines:
-        if line.startswith('### '):
-            if in_list:
-                html_lines.append('</ul>')
-                in_list = False
-            html_lines.append(f"<h3>{line[4:]}</h3>")
-        elif line.startswith('## '):
-            if in_list:
-                html_lines.append('</ul>')
-                in_list = False
-            html_lines.append(f"<h2>{line[3:]}</h2>")
-        elif line.startswith('# '):
-            if in_list:
-                html_lines.append('</ul>')
-                in_list = False
-            html_lines.append(f"<h1>{line[2:]}</h1>")
-        elif line.startswith('- '):
-            if not in_list:
-                html_lines.append('<ul>')
-                in_list = True
-            item = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', line[2:])
-            html_lines.append(f"<li>{item}</li>")
-        elif line.strip() == '':
-            if in_list:
-                html_lines.append('</ul>')
-                in_list = False
-        else:
-            if in_list:
-                html_lines.append('</ul>')
-                in_list = False
-            converted = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', line)
-            html_lines.append(f"<p>{converted}</p>")
-
-    if in_list:
-        html_lines.append('</ul>')
-
-    return '\n'.join(html_lines)

@@ -3,7 +3,7 @@ import os
 import tempfile
 from unittest.mock import patch, MagicMock
 import pytest
-from wordpress import create_post, load_wp_credentials, _markdown_to_html
+from wordpress import create_post, load_wp_credentials
 
 
 def test_posts_to_wordpress_with_correct_body():
@@ -18,7 +18,7 @@ def test_posts_to_wordpress_with_correct_body():
             username='pat',
             app_password='xxxx',
             title='Weekly Activities',
-            content='# Report\n\nSome content',
+            content='<h1>Report</h1>\n<p>Some content</p>',
         )
 
         mock_post.assert_called_once()
@@ -31,11 +31,13 @@ def test_posts_to_wordpress_with_correct_body():
     assert result == {'id': 42, 'link': 'https://blog.example.com/?p=42'}
 
 
-def test_sends_content_as_html():
-    """Sends content as HTML with simple markdown conversion."""
+def test_sends_content_unchanged():
+    """Content is passed through to WordPress as-is (caller supplies HTML)."""
     mock_response = MagicMock()
     mock_response.status_code = 201
     mock_response.json.return_value = {'id': 1, 'link': 'https://blog.example.com/?p=1'}
+
+    html_content = '<h1>Heading</h1>\n<p><strong>bold text</strong></p>\n<ul><li>Item</li></ul>'
 
     with patch('wordpress.requests.post', return_value=mock_response) as mock_post:
         create_post(
@@ -43,12 +45,10 @@ def test_sends_content_as_html():
             username='pat',
             app_password='xxxx',
             title='Test',
-            content='# Heading\n\n**bold text**\n\nParagraph here.',
+            content=html_content,
         )
 
-        sent_content = mock_post.call_args[1]['json']['content']
-        assert '<h1>' in sent_content
-        assert '<strong>' in sent_content
+        assert mock_post.call_args[1]['json']['content'] == html_content
 
 
 def test_raises_on_auth_failure():
@@ -120,24 +120,3 @@ def test_raises_when_wp_credential_missing():
                 load_wp_credentials(env_file=env_path)
     finally:
         os.unlink(env_path)
-
-
-def test_markdown_to_html_converts_headings_and_bold():
-    """Converts markdown headings and bold to HTML."""
-    md = "# Title\n\n## Subtitle\n\n### Section\n\n**bold text**\n\nPlain paragraph."
-    html = _markdown_to_html(md)
-
-    assert "<h1>Title</h1>" in html
-    assert "<h2>Subtitle</h2>" in html
-    assert "<h3>Section</h3>" in html
-    assert "<strong>bold text</strong>" in html
-    assert "<p>Plain paragraph.</p>" in html
-
-
-def test_markdown_to_html_converts_list_items():
-    """Converts markdown list items to HTML list."""
-    md = "- Item one\n- Item two\n- Item three"
-    html = _markdown_to_html(md)
-
-    assert "<li>" in html
-    assert "Item one" in html

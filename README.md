@@ -8,8 +8,8 @@ A Python tool to sync your Strava activities to a local SQLite database and gene
 - Smart automatic token refresh (only when expired)
 - Incremental activity sync to SQLite database
 - Generate yearly activity reports by type (Hikes, Runs, Walks)
-- **Automated weekly blog posting to WordPress**
-- Markdown-formatted output (WordPress-ready)
+- **Automated weekly blog posting to WordPress**, with activities grouped by type (HTML output, prints to stdout by default)
+- Markdown-formatted output for yearly/combined reports (WordPress-ready)
 - Monthly breakdown of miles and activity counts
 - Cron-ready CLI for hands-off operation
 
@@ -166,9 +166,19 @@ WP_APP_PASSWORD=xxxx xxxx xxxx xxxx
 
 ### Manual Run
 
+By default, `weekly_post.py` prints the report to stdout without posting anything:
+
 ```bash
 python weekly_post.py
 ```
+
+Pass `--post-to-wordpress` to actually publish it:
+
+```bash
+python weekly_post.py --post-to-wordpress
+```
+
+Use `--start-date YYYY-MM-DD` or `--week N` to target a specific week instead of the current one.
 
 ### Cron Setup (Sunday 6pm)
 
@@ -178,7 +188,7 @@ crontab -e
 
 Add:
 ```
-0 18 * * 0 cd /path/to/strava-stats && ./venv/bin/python weekly_post.py
+0 18 * * 0 cd /path/to/strava-stats && ./venv/bin/python weekly_post.py --post-to-wordpress
 ```
 
 Or for macOS, create `~/Library/LaunchAgents/com.strava-stats.weekly-post.plist`.
@@ -186,9 +196,9 @@ Or for macOS, create `~/Library/LaunchAgents/com.strava-stats.weekly-post.plist`
 The script:
 1. Refreshes Strava token (only if expired)
 2. Syncs new activities
-3. Generates weekly report with individual activity details
-4. Posts to WordPress as a published post
-5. Tracks last post time for incremental reporting
+3. Generates weekly HTML report grouped by activity type (h2 heading per type)
+4. Prints the report to stdout, or with `--post-to-wordpress`, posts it to WordPress as a published post
+5. Tracks last post time for incremental reporting (only when actually posted)
 
 ## Project Structure
 
