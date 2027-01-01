@@ -89,7 +89,7 @@ Example:
 ```
 Add support for cycling activity reports
 
-- Add cycling to activity types in combined_report.py
+- Add cycling to activity types in yearly_report.py
 - Update tests to include cycling scenarios
 - Update documentation
 

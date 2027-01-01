@@ -1,4 +1,4 @@
-"""Which week was asked for, and how to write a date range.
+"""What today is, which week was asked for, and how to write a date range.
 
 Weeks run Monday to Sunday and are numbered by the ISO calendar. Dates are
 'YYYY-MM-DD' strings.
@@ -11,6 +11,11 @@ from zoneinfo import ZoneInfo
 HOME_TIMEZONE = ZoneInfo('America/Los_Angeles')
 
 
+def current_date():
+    """Return today's date in the home timezone."""
+    return datetime.fromtimestamp(time.time(), tz=HOME_TIMEZONE).date()
+
+
 def requested_week(week=None, day=None, today=None):
     """Return (monday, sunday) for the week asked for.
 
@@ -20,7 +25,7 @@ def requested_week(week=None, day=None, today=None):
 
     Raises ValueError for a week number or date that makes no sense.
     """
-    today = today or datetime.fromtimestamp(time.time(), tz=HOME_TIMEZONE).date()
+    today = today or current_date()
 
     if day is not None:
         try:

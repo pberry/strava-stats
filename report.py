@@ -1,52 +1,36 @@
 #!/usr/bin/env python3
-"""Generate combined activity report for Hikes, Runs, and Walks."""
+"""Print the yearly report for hikes, runs and walks."""
 import sys
-from activity_report import calculate_activity_miles
-from combined_report import format_combined_report
+
+from activity_calendar import current_date
+from yearly_report import build_yearly_report
 
 
-def main():
-    """Generate combined activity report."""
-    if len(sys.argv) > 1:
+def main(argv=None):
+    """Print the report for the year in argv, or for this year."""
+    argv = sys.argv[1:] if argv is None else argv
+    if argv:
         try:
-            year = int(sys.argv[1])
+            year = int(argv[0])
         except ValueError:
-            print(f'✗ Error: Invalid year "{sys.argv[1]}"')
+            print(f'✗ Error: Invalid year "{argv[0]}"')
             print('Usage: python report.py [year]')
             return 1
     else:
-        import datetime
-        year = datetime.datetime.now().year
+        year = current_date().year
 
-    print(f'Generating activity report for {year}...\n')
+    # stderr keeps stdout to the report itself
+    print(f'Generating activity report for {year}...\n', file=sys.stderr)
 
     try:
-        # Calculate miles for each activity type
-        activities = {}
-        for activity_type in ['Hike', 'Run', 'Walk']:
-            result = calculate_activity_miles(year, activity_type)
-            # Only include if there are activities
-            if result['activity_count'] > 0:
-                activities[activity_type] = result
-
-        if not activities:
-            print(f'No activities found for {year}')
-            return 0
-
-        # Format as combined report
-        report_data = {
-            'year': year,
-            'activities': activities
-        }
-        markdown = format_combined_report(report_data)
-
-        print(markdown)
-        return 0
-
+        report = build_yearly_report(year)
     except Exception as e:
         print(f'✗ Error: {e}')
         return 1
 
+    print(report if report else f'No activities found for {year}')
+    return 0
+
 
 if __name__ == '__main__':
-    exit(main())
+    sys.exit(main())

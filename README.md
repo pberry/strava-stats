@@ -122,7 +122,7 @@ Both `sync.py` and `weekly_post.py` refresh the access token when needed.
 
 ### Generate Reports
 
-Generate a combined activity report for the current year:
+Generate a combined activity report for the current year (taken from Pacific time):
 
 ```bash
 python report.py
@@ -144,11 +144,14 @@ Example output:
 # 2024 Activity Report
 
 ## Hikes
-**Total:** 156.2 miles across 24 hikes
+
+- **Total Miles:** 156.2
+- **Total Hikes:** 24
 
 ### Monthly Breakdown
-- January: 12.3 miles (2 hikes)
-- February: 15.7 miles (3 hikes)
+
+- **January:** 12.3 miles (2 hikes)
+- **February:** 5.7 miles (1 hike)
 ...
 ```
 
@@ -216,12 +219,10 @@ strava-stats/
 ├── credentials.py       # Reads and saves the logins in .env
 ├── strava_api.py        # Strava API client
 ├── database.py          # SQLite database operations
-├── activity_report.py   # Activity miles calculator
-├── combined_report.py   # Multi-activity report formatter
+├── yearly_report.py     # Yearly activity report formatter
 ├── weekly_report.py     # Weekly activity report formatter
 ├── activity_calendar.py # Week and date rules
 ├── wordpress.py         # WordPress REST API client
-├── markdown_formatter.py # Markdown output formatting
 ├── test_*.py            # Test files
 ├── requirements.txt     # Python dependencies
 ├── .env                 # Configuration (not in git)

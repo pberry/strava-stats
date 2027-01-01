@@ -19,6 +19,10 @@ _Avoid_: UTC date, Pacific date
 **Week**:
 Monday through Sunday of Activity dates, numbered by the ISO week calendar.
 
+**Yearly report**:
+The text about one calendar year's hikes, runs and walks by Activity date: totals and a monthly breakdown for each.
+_Avoid_: Summary, activity report
+
 **Weekly report**:
 The post about one Week's Activities: a title and a body, grouped by activity type.
 _Avoid_: Summary, digest
