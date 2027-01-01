@@ -18,3 +18,7 @@ _Avoid_: UTC date, Pacific date
 
 **Week**:
 Monday through Sunday of Activity dates, numbered by the ISO week calendar.
+
+**Weekly report**:
+The post about one Week's Activities: a title and a body, grouped by activity type.
+_Avoid_: Summary, digest

@@ -1,220 +1,91 @@
-"""Tests for weekly post CLI orchestrator."""
+"""Tests for the weekly post command. Only Strava and WordPress are faked."""
 import os
 from unittest.mock import patch
+
 import pytest
+
+from database import save_activities
 from sync import SyncResult
-from weekly_post import main
+from weekly_post import main, _get_last_post_time
+
+WP_ENV = {
+    'WP_URL': 'https://blog.example.com',
+    'WP_USERNAME': 'someone',
+    'WP_APP_PASSWORD': 'xxxx',
+}
 
 
-def _mock_env():
-    return {
-        'STRAVA_CLIENT_ID': '12345',
-        'STRAVA_CLIENT_SECRET': 'secret',
-        'STRAVA_ACCESS_TOKEN': 'token',
-        'STRAVA_REFRESH_TOKEN': 'refresh',
-        'STRAVA_TOKEN_EXPIRES_AT': '9999999999',
-        'WP_URL': 'https://blog.example.com',
-        'WP_USERNAME': 'pat',
-        'WP_APP_PASSWORD': 'xxxx',
-    }
+@pytest.fixture(autouse=True)
+def stored_activity():
+    save_activities([{
+        'id': 1, 'name': 'Morning Run', 'type': 'Run',
+        'start_date': '2026-03-24T14:00:00Z', 'start_date_local': '2026-03-24T07:00:00Z',
+        'distance': 5000.0, 'moving_time': 1800, 'total_elevation_gain': 50.0,
+    }], db_path='strava.db')
 
 
-@patch('weekly_post.create_post')
-@patch('weekly_post.format_weekly_report')
-@patch('weekly_post.get_individual_activities')
-@patch('weekly_post.sync_activities')
-def test_calls_pipeline_in_order(mock_sync, mock_query, mock_format, mock_post):
-    """Calls pipeline steps in correct order."""
-    mock_sync.return_value = SyncResult()
-    mock_query.return_value = [{'type': 'Run', 'name': 'Test'}]
-    mock_format.return_value = '<h1>Report</h1>'
-    mock_post.return_value = {'id': 1, 'link': 'https://blog.example.com/?p=1'}
-
-    with patch.dict(os.environ, _mock_env(), clear=False):
-        with patch('weekly_post.time.time', return_value=1740700800):
-            result = main(post_to_wordpress=True)
-
-    assert result == 0
-    mock_sync.assert_called_once()
-    mock_query.assert_called_once()
-    mock_format.assert_called_once()
-    mock_post.assert_called_once()
+@pytest.fixture(autouse=True)
+def sync():
+    with patch('weekly_post.sync_activities', return_value=SyncResult()) as fake:
+        yield fake
 
 
-@patch('weekly_post.get_individual_activities')
-@patch('weekly_post.sync_activities')
-def test_skips_posting_when_no_activities(mock_sync, mock_query, capsys):
-    """Skips posting when no activities found (returns 0)."""
-    mock_sync.return_value = SyncResult()
-    mock_query.return_value = []
-
-    with patch.dict(os.environ, _mock_env(), clear=False):
-        with patch('weekly_post.time.time', return_value=1740700800):
-            result = main()
-
-    assert result == 0
-    captured = capsys.readouterr()
-    assert "No activities" in captured.out
+@pytest.fixture(autouse=True)
+def wordpress():
+    link = {'id': 42, 'link': 'https://blog.example.com/?p=42'}
+    with patch.dict(os.environ, WP_ENV):
+        with patch('weekly_post.create_post', return_value=link) as fake:
+            yield fake
 
 
-@patch('weekly_post.sync_activities')
-def test_returns_1_on_runtime_error(mock_sync, capsys):
-    """Returns 1 on RuntimeError."""
-    mock_sync.side_effect = RuntimeError("Token refresh failed")
+def test_prints_the_report_without_posting_by_default(wordpress, capsys):
+    assert main(day='2026-03-26') == 0
 
-    with patch.dict(os.environ, _mock_env(), clear=False):
-        result = main()
-
-    assert result == 1
-    captured = capsys.readouterr()
-    assert "Token refresh failed" in captured.err
+    out = capsys.readouterr().out
+    assert out.startswith('Title: Weekly Activities: Mar 23-29, 2026\n<h2>Runs</h2>')
+    assert 'Morning Run' in out
+    wordpress.assert_not_called()
+    assert _get_last_post_time() is None
 
 
-@patch('weekly_post.create_post')
-@patch('weekly_post.format_weekly_report')
-@patch('weekly_post.get_individual_activities')
-@patch('weekly_post.sync_activities')
-def test_prints_post_url_on_success(mock_sync, mock_query, mock_format, mock_post, capsys):
-    """Prints post URL on success."""
-    mock_sync.return_value = SyncResult()
-    mock_query.return_value = [{'type': 'Run', 'name': 'Test'}]
-    mock_format.return_value = '<h1>Report</h1>'
-    mock_post.return_value = {'id': 42, 'link': 'https://blog.example.com/?p=42'}
+def test_posts_the_report_and_records_it(wordpress, capsys):
+    assert main(post_to_wordpress=True, day='2026-03-26') == 0
 
-    with patch.dict(os.environ, _mock_env(), clear=False):
-        with patch('weekly_post.time.time', return_value=1740700800):
-            with patch('weekly_post._update_last_post_time'):
-                main(post_to_wordpress=True)
+    sent = wordpress.call_args.kwargs
+    assert sent['title'] == 'Weekly Activities: Mar 23-29, 2026'
+    assert 'Morning Run' in sent['content']
+    assert 'Posted: https://blog.example.com/?p=42' in capsys.readouterr().out
+    assert _get_last_post_time() is not None
+
+
+def test_posts_nothing_for_an_empty_week(wordpress, capsys):
+    assert main(post_to_wordpress=True, day='2026-01-07') == 0
+
+    assert 'No activities found for Jan 5-11, 2026' in capsys.readouterr().out
+    wordpress.assert_not_called()
+
+
+def test_sync_removals_go_to_stderr(sync, capsys):
+    sync.return_value = SyncResult(removed=[{'date': '2026-03-20T00:00:00Z', 'name': 'Gone'}])
+
+    main(day='2026-03-26')
 
     captured = capsys.readouterr()
-    assert "https://blog.example.com/?p=42" in captured.out
+    assert 'Gone' in captured.err
+    assert 'Gone' not in captured.out
 
 
-class TestWeekOptions:
-    """Tests for --date and --week."""
+def test_sync_failure_stops_the_post(sync, wordpress, capsys):
+    sync.side_effect = RuntimeError('Token refresh failed')
 
-    @patch('weekly_post.get_individual_activities')
-    @patch('weekly_post.sync_activities')
-    def test_queries_the_requested_week(self, mock_sync, mock_query):
-        mock_sync.return_value = SyncResult()
-        mock_query.return_value = []
+    assert main(post_to_wordpress=True, day='2026-03-26') == 1
 
-        main(day='2026-03-26')
-
-        assert mock_query.call_args.kwargs['start_date'] == '2026-03-23'
-        assert mock_query.call_args.kwargs['end_date'] == '2026-03-29'
-
-    @patch('weekly_post.sync_activities')
-    def test_bad_week_is_reported_without_syncing(self, mock_sync, capsys):
-        assert main(week=54) == 1
-
-        assert "Week must be between 1 and 53" in capsys.readouterr().err
-        mock_sync.assert_not_called()
+    assert 'Token refresh failed' in capsys.readouterr().err
+    wordpress.assert_not_called()
 
 
-class TestDefaultBehavior:
-    """Tests for the default (post_to_wordpress=False) print-only behaviour."""
+def test_bad_week_is_reported_without_syncing(sync, capsys):
+    assert main(week=54) == 1
 
-    @patch('weekly_post.create_post')
-    @patch('weekly_post.format_weekly_report')
-    @patch('weekly_post.get_individual_activities')
-    @patch('weekly_post.sync_activities')
-    def test_prints_report_without_posting_by_default(
-        self, mock_sync, mock_query, mock_format, mock_post, capsys
-    ):
-        """Default run prints title and HTML report body, does not call create_post."""
-        mock_sync.return_value = SyncResult()
-        mock_query.return_value = [{'type': 'Run', 'name': 'Morning Run'}]
-        mock_format.return_value = '<h1>Weekly report content</h1>'
-
-        with patch.dict(os.environ, _mock_env(), clear=False):
-            with patch('weekly_post.time.time', return_value=1740700800):
-                result = main()
-
-        assert result == 0
-        mock_post.assert_not_called()
-        captured = capsys.readouterr()
-        assert 'Title:' in captured.out
-        assert '<h1>Weekly report content</h1>' in captured.out
-
-    @patch('weekly_post.format_weekly_report')
-    @patch('weekly_post.get_individual_activities')
-    @patch('weekly_post.sync_activities')
-    def test_does_not_update_last_post_time_by_default(
-        self, mock_sync, mock_query, mock_format
-    ):
-        """Default run does not persist last_post_time."""
-        mock_sync.return_value = SyncResult()
-        mock_query.return_value = [{'type': 'Run', 'name': 'Morning Run'}]
-        mock_format.return_value = '<h1>Report</h1>'
-
-        with patch.dict(os.environ, _mock_env(), clear=False):
-            with patch('weekly_post.time.time', return_value=1740700800):
-                with patch('weekly_post._update_last_post_time') as mock_update:
-                    main()
-
-        mock_update.assert_not_called()
-
-    @patch('weekly_post.format_weekly_report')
-    @patch('weekly_post.get_individual_activities')
-    @patch('weekly_post.sync_activities')
-    def test_default_still_syncs_and_formats(
-        self, mock_sync, mock_query, mock_format
-    ):
-        """Default run still syncs activities and formats the report."""
-        mock_sync.return_value = SyncResult()
-        mock_query.return_value = [{'type': 'Run', 'name': 'Morning Run'}]
-        mock_format.return_value = '<h1>Report</h1>'
-
-        with patch.dict(os.environ, _mock_env(), clear=False):
-            with patch('weekly_post.time.time', return_value=1740700800):
-                main()
-
-        mock_sync.assert_called_once()
-        mock_format.assert_called_once()
-
-    @patch('weekly_post.load_wp_credentials')
-    @patch('weekly_post.format_weekly_report')
-    @patch('weekly_post.get_individual_activities')
-    @patch('weekly_post.sync_activities')
-    def test_does_not_load_wp_credentials_by_default(
-        self, mock_sync, mock_query, mock_format, mock_creds
-    ):
-        """Default run never touches WordPress credentials."""
-        mock_sync.return_value = SyncResult()
-        mock_query.return_value = [{'type': 'Run', 'name': 'Morning Run'}]
-        mock_format.return_value = '<h1>Report</h1>'
-
-        with patch.dict(os.environ, _mock_env(), clear=False):
-            with patch('weekly_post.time.time', return_value=1740700800):
-                main()
-
-        mock_creds.assert_not_called()
-
-
-class TestPostToWordpress:
-    """Tests for post_to_wordpress=True (the --post-to-wordpress CLI flag)."""
-
-    @patch('weekly_post.create_post')
-    @patch('weekly_post.format_weekly_report')
-    @patch('weekly_post.get_individual_activities')
-    @patch('weekly_post.sync_activities')
-    def test_posts_and_prints_link(
-        self, mock_sync, mock_query, mock_format, mock_post, capsys
-    ):
-        """Posts to WordPress and prints the resulting link, and updates last_post_time."""
-        mock_sync.return_value = SyncResult()
-        mock_query.return_value = [{'type': 'Run', 'name': 'Morning Run'}]
-        mock_format.return_value = '<h1>Weekly report content</h1>'
-        mock_post.return_value = {'id': 42, 'link': 'https://blog.example.com/?p=42'}
-
-        with patch.dict(os.environ, _mock_env(), clear=False):
-            with patch('weekly_post.time.time', return_value=1740700800):
-                with patch('weekly_post._update_last_post_time') as mock_update:
-                    result = main(post_to_wordpress=True)
-
-        assert result == 0
-        mock_post.assert_called_once()
-        mock_update.assert_called_once()
-        captured = capsys.readouterr()
-        assert "https://blog.example.com/?p=42" in captured.out
+    assert 'Week must be between 1 and 53' in capsys.readouterr().err
+    sync.assert_not_called()
