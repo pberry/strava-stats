@@ -203,7 +203,6 @@ The script:
 2. Syncs with Strava (see [Sync Activities](#sync-activities))
 3. Builds the weekly report: an HTML body grouped by activity type, with the week in the post title. Zero distance and elevation are left out
 4. Prints the report to stdout, or with `--post-to-wordpress`, posts it to WordPress as a published post
-5. Tracks last post time for incremental reporting (only when actually posted)
 
 ## Project Structure
 

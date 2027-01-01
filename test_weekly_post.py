@@ -6,7 +6,7 @@ import pytest
 
 from database import save_activities
 from sync import SyncResult
-from weekly_post import main, _get_last_post_time
+from weekly_post import main
 
 @pytest.fixture(autouse=True)
 def stored_activity():
@@ -39,17 +39,15 @@ def test_prints_the_report_without_posting_by_default(wordpress, capsys):
     assert out.startswith('Title: Weekly Activities: Mar 23-29, 2026\n<h2>Runs</h2>')
     assert 'Morning Run' in out
     wordpress.assert_not_called()
-    assert _get_last_post_time() is None
 
 
-def test_posts_the_report_and_records_it(wordpress, capsys):
+def test_posts_the_report(wordpress, capsys):
     assert main(post_to_wordpress=True, day='2026-03-26') == 0
 
     sent = wordpress.call_args.kwargs
     assert sent['title'] == 'Weekly Activities: Mar 23-29, 2026'
     assert 'Morning Run' in sent['content']
     assert 'Posted: https://blog.example.com/?p=42' in capsys.readouterr().out
-    assert _get_last_post_time() is not None
 
 
 def test_posts_nothing_for_an_empty_week(wordpress, capsys):

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- The `last_post_time` record, which was written after posting but never read. Posting the same week twice still publishes two posts ([#12](https://github.com/pberry/strava-stats/issues/12))
+
 ### Changed
 - Logins are read from `.env` only, not from shell variables ([#9](https://github.com/pberry/strava-stats/issues/9))
 - Saving tokens replaces `.env` in one step and makes it readable only by you
