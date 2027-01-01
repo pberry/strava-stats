@@ -1,22 +1,13 @@
 """SQLite database for storing Strava activities."""
 import json
 import sqlite3
-from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
+from datetime import datetime, timezone
 
 
-def local_date_to_utc_boundaries(date_str, tz_name):
-    """Convert a local date string to UTC start/end boundaries.
-
-    Returns (utc_start, utc_end) as ISO 8601 strings where utc_start is
-    midnight local time converted to UTC, and utc_end is the next midnight.
-    """
-    tz = ZoneInfo(tz_name)
-    local_start = datetime.strptime(date_str, '%Y-%m-%d').replace(tzinfo=tz)
-    local_end = local_start + timedelta(days=1)
-    utc_start = local_start.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-    utc_end = local_end.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-    return (utc_start, utc_end)
+# SQL for an activity's date: the calendar date where the athlete was.
+# Strava always sends start_date_local; the UTC date is a fallback.
+ACTIVITY_DATE = (
+    "substr(COALESCE(json_extract(json_payload, '$.start_date_local'), date), 1, 10)")
 
 
 def _init_database(db_path):
@@ -132,32 +123,31 @@ def get_activities(db_path='strava.db', **filters):
 
 
 def get_individual_activities(start_date=None, end_date=None, activity_type=None,
-                              timezone='America/Los_Angeles', db_path='strava.db'):
+                              db_path='strava.db'):
     """Query individual activities with optional filters.
 
-    Date boundaries are interpreted in the given timezone and converted to UTC
-    for comparison against stored UTC timestamps.
+    start_date and end_date are inclusive activity dates. Results are in the
+    order the activities happened, each with its local_date.
     """
     _init_database(db_path)
 
     try:
         with sqlite3.connect(db_path) as conn:
-            query = '''
+            query = f'''
                 SELECT activity_id, date, type, distance, time, elevation,
-                       json_extract(json_payload, '$.name') as name
+                       json_extract(json_payload, '$.name') as name,
+                       {ACTIVITY_DATE} as local_date
                 FROM activities
             '''
             conditions = []
             params = []
 
             if start_date:
-                utc_start, _ = local_date_to_utc_boundaries(start_date, timezone)
-                conditions.append("date >= ?")
-                params.append(utc_start)
+                conditions.append(f"{ACTIVITY_DATE} >= ?")
+                params.append(start_date)
             if end_date:
-                _, utc_end = local_date_to_utc_boundaries(end_date, timezone)
-                conditions.append("date < ?")
-                params.append(utc_end)
+                conditions.append(f"{ACTIVITY_DATE} <= ?")
+                params.append(end_date)
             if activity_type:
                 conditions.append("type = ?")
                 params.append(activity_type)

@@ -1,7 +1,7 @@
 """Weekly report formatter for Strava activities."""
 from collections import Counter
-from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+from datetime import date
+from activity_calendar import format_date_range
 
 METERS_PER_MILE = 1609.34
 METERS_TO_FEET = 3.281
@@ -16,7 +16,7 @@ ACTIVITY_PLURALS = {
 
 def format_weekly_report(activities, start_date, end_date):
     """Format a weekly report of individual activities as HTML."""
-    title = _format_title(start_date, end_date)
+    title = f"Activities: {format_date_range(start_date, end_date)}"
     lines = [f"<h1>{title}</h1>"]
 
     if not activities:
@@ -46,20 +46,8 @@ def _plural_label(activity_type):
     return ACTIVITY_PLURALS.get(activity_type, activity_type + 's')
 
 
-def _format_title(start_date, end_date):
-    start = datetime.strptime(start_date, '%Y-%m-%d')
-    end = datetime.strptime(end_date, '%Y-%m-%d')
-
-    if start.month == end.month:
-        return f"Activities: {start.strftime('%b')} {start.day}-{end.day}, {end.year}"
-
-    return f"Activities: {start.strftime('%b')} {start.day} - {end.strftime('%b')} {end.day}, {end.year}"
-
-
-def _format_activity_line(activity, tz_name='America/Los_Angeles'):
-    utc_dt = datetime.strptime(activity['date'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
-    local_dt = utc_dt.astimezone(ZoneInfo(tz_name))
-    day_str = local_dt.strftime('%a %m/%d')
+def _format_activity_line(activity):
+    day_str = date.fromisoformat(activity['local_date']).strftime('%a %m/%d')
     name = activity['name']
     strava_url = f"https://www.strava.com/activities/{activity['activity_id']}"
     distance = activity['distance'] / METERS_PER_MILE

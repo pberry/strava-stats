@@ -184,7 +184,9 @@ Pass `--post-to-wordpress` to actually publish it:
 python weekly_post.py --post-to-wordpress
 ```
 
-Use `--start-date YYYY-MM-DD` or `--week N` to target a specific week instead of the current one.
+A plain run on Monday or Tuesday reports the previous week; Wednesday to Sunday reports the current one (today is taken from Pacific time). To choose a week, use `--date YYYY-MM-DD` (the week containing that day) or `--week N` (the most recent ISO week N that has started).
+
+Each activity counts on the date where you did it (Strava's local start date), in weekly and yearly reports alike.
 
 ### Cron Setup (Sunday 6pm)
 
