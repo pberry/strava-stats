@@ -122,7 +122,7 @@ Both `sync.py` and `weekly_post.py` refresh the access token when needed.
 
 ### Generate Reports
 
-Generate a combined activity report for the current year:
+Generate a combined activity report for the current year (taken from Pacific time):
 
 ```bash
 python report.py

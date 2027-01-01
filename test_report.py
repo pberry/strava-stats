@@ -1,4 +1,8 @@
 """Tests for the yearly report command."""
+from datetime import datetime
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
 from database import apply_sync
 from report import main
 
@@ -30,3 +34,13 @@ def test_rejects_a_year_that_is_not_a_number(capsys):
     assert main(['last']) == 1
 
     assert 'Invalid year "last"' in capsys.readouterr().out
+
+
+def test_this_year_is_taken_from_pacific_time(capsys):
+    # New Year's Eve in California is already January in UTC
+    eve = datetime(2025, 12, 31, 23, 30, tzinfo=ZoneInfo('America/Los_Angeles'))
+
+    with patch('activity_calendar.time.time', return_value=eve.timestamp()):
+        assert main([]) == 0
+
+    assert 'No activities found for 2025' in capsys.readouterr().out

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Print the yearly report for hikes, runs and walks."""
-import datetime
 import sys
 
+from activity_calendar import current_date
 from yearly_report import build_yearly_report
 
 
@@ -17,7 +17,7 @@ def main(argv=None):
             print('Usage: python report.py [year]')
             return 1
     else:
-        year = datetime.datetime.now().year
+        year = current_date().year
 
     # stderr keeps stdout to the report itself
     print(f'Generating activity report for {year}...\n', file=sys.stderr)
