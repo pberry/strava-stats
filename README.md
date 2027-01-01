@@ -1,13 +1,13 @@
 # Strava Stats
 
-A Python tool to sync your Strava activities to a local SQLite database and generate markdown reports for your hiking, running, and walking activities.
+A Python tool to sync your Strava activities to a local SQLite database and generate markdown reports of your activities.
 
 ## Features
 
 - OAuth 2.0 authentication with Strava API
 - Smart automatic token refresh (only when expired)
 - Incremental activity sync to SQLite database
-- Generate yearly activity reports by type (Hikes, Runs, Walks)
+- Generate yearly activity reports by type
 - **Automated weekly blog posting to WordPress**, with activities grouped by type (HTML output, prints to stdout by default)
 - Markdown-formatted output for yearly/combined reports (WordPress-ready)
 - Monthly breakdown of miles and activity counts
@@ -135,7 +135,7 @@ python report.py 2024
 ```
 
 The report includes:
-- Total miles and activity counts for Hikes, Runs, and Walks
+- Total miles and counts for every activity type: Hikes, Runs and Walks first, then the rest alphabetically. Miles are left out when there are none
 - Monthly breakdown for each activity type
 - Markdown formatting ready for WordPress or other platforms
 
@@ -222,6 +222,7 @@ strava-stats/
 ├── yearly_report.py     # Yearly activity report formatter
 ├── weekly_report.py     # Weekly activity report formatter
 ├── activity_calendar.py # Week and date rules
+├── activity_types.py    # Activity type names
 ├── wordpress.py         # WordPress REST API client
 ├── test_*.py            # Test files
 ├── requirements.txt     # Python dependencies

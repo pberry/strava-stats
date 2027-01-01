@@ -1,24 +1,14 @@
 """Build the weekly report: one week's activities as a post."""
-import re
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from html import escape
 
 from activity_calendar import format_date_range
+from activity_types import plural, singular
 from database import METERS_PER_MILE, get_activities
 
 METERS_TO_FEET = 3.281
-
-# Types that take an "s"; any other type reads the same in the plural
-PLURALS = {
-    'Run': 'Runs',
-    'Hike': 'Hikes',
-    'Walk': 'Walks',
-    'Ride': 'Rides',
-    'Workout': 'Workouts',
-}
-
 
 @dataclass
 class WeeklyReport:
@@ -39,7 +29,7 @@ def build_weekly_report(start_date, end_date, db_path='strava.db'):
 
     lines = []
     for activity_type, group in by_type.items():
-        lines.append(f"<h2>{_plural(activity_type)}</h2>")
+        lines.append(f"<h2>{plural(activity_type)}</h2>")
         lines.append("<ul>")
         lines.extend(_activity_line(activity) for activity in group)
         lines.append("</ul>")
@@ -49,15 +39,6 @@ def build_weekly_report(start_date, end_date, db_path='strava.db'):
         title=f"Weekly Activities: {format_date_range(start_date, end_date)}",
         body="\n".join(lines),
     )
-
-
-def _singular(activity_type):
-    """'WeightTraining' reads as 'Weight Training'."""
-    return re.sub(r'(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])', ' ', activity_type)
-
-
-def _plural(activity_type):
-    return PLURALS.get(activity_type, _singular(activity_type))
 
 
 def _miles(meters):
@@ -84,7 +65,7 @@ def _join(*parts):
 
 def _activity_line(activity):
     day = date.fromisoformat(activity.activity_date).strftime('%a %m/%d')
-    name = escape(activity.name or _singular(activity.type))
+    name = escape(activity.name or singular(activity.type))
     url = f"https://www.strava.com/activities/{activity.id}"
     details = _join(_miles(activity.distance), _duration(activity.moving_time),
                     _feet(activity.elevation))
@@ -95,7 +76,7 @@ def _activity_line(activity):
 def _totals_line(activities):
     counts = Counter(a.type for a in activities)
     types = ", ".join(
-        f"{n} {_singular(t) if n == 1 else _plural(t)}" for t, n in counts.items())
+        f"{n} {singular(t) if n == 1 else plural(t)}" for t, n in counts.items())
     amounts = _join(_miles(sum(a.distance for a in activities)),
                     _duration(sum(a.moving_time for a in activities)))
     prefix = f"{amounts} — " if amounts else ""
