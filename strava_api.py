@@ -3,7 +3,8 @@ import requests
 
 
 BASE_URL = 'https://www.strava.com/api/v3'
-PER_PAGE = 30
+PER_PAGE = 200
+TIMEOUT_SECONDS = 30
 
 
 def _fetch_activities_page(access_token, page, after=None, before=None):
@@ -17,7 +18,8 @@ def _fetch_activities_page(access_token, page, after=None, before=None):
     response = requests.get(
         f'{BASE_URL}/athlete/activities',
         headers={'Authorization': f'Bearer {access_token}'},
-        params=params
+        params=params,
+        timeout=TIMEOUT_SECONDS
     )
 
     if response.status_code != 200:

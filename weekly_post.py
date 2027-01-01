@@ -6,8 +6,8 @@ import sys
 import time
 import sqlite3
 from datetime import datetime, timedelta, timezone
-from token_manager import get_access_token
-from sync import sync_activities
+from zoneinfo import ZoneInfo
+from sync import sync_activities, describe
 from database import get_individual_activities, _init_database
 from weekly_report import format_weekly_report
 from wordpress import create_post, load_wp_credentials
@@ -16,6 +16,24 @@ from wordpress import create_post, load_wp_credentials
 def get_week_boundaries(today):
     """Return (start_date, end_date) strings for the Mon-Sun week containing today."""
     monday = today - timedelta(days=today.weekday())
+    sunday = monday + timedelta(days=6)
+    return (monday.strftime('%Y-%m-%d'), sunday.strftime('%Y-%m-%d'))
+
+
+def get_week_boundaries_for_start(start_date_str):
+    """Return (start_date, end_date) for a Mon-Sun week beginning on start_date_str."""
+    from datetime import date
+    start = datetime.strptime(start_date_str, '%Y-%m-%d').date()
+    end = start + timedelta(days=6)
+    return (start.strftime('%Y-%m-%d'), end.strftime('%Y-%m-%d'))
+
+
+def get_week_boundaries_for_iso_week(week_number, year=None):
+    """Return (start_date, end_date) for ISO week number in the given year."""
+    from datetime import date
+    if year is None:
+        year = date.today().year
+    monday = date.fromisocalendar(year, week_number, 1)
     sunday = monday + timedelta(days=6)
     return (monday.strftime('%Y-%m-%d'), sunday.strftime('%Y-%m-%d'))
 
@@ -50,16 +68,28 @@ def _update_last_post_time(timestamp, db_path='strava.db'):
         raise RuntimeError(f"Failed to update last post time: {e}")
 
 
-def main(env_file='.env', db_path='strava.db', dry_run=False):
-    """Main entry point for weekly post."""
+def main(env_file='.env', db_path='strava.db', post_to_wordpress=False, start_date=None, week=None):
+    """Main entry point for weekly post.
+
+    By default, prints the report to stdout without posting anything. Pass
+    post_to_wordpress=True to publish it to WordPress instead.
+
+    start_date: 'YYYY-MM-DD' string to use as the Monday of the target week.
+    week: ISO week number (int) to use; defaults to the current year.
+    """
     try:
-        access_token = get_access_token(env_file=env_file)
+        result = sync_activities(db_path=db_path, env_file=env_file)
+        # stderr keeps stdout to the report itself
+        for text in describe(result):
+            print(text, file=sys.stderr)
 
-        sync_activities(access_token=access_token, db_path=db_path)
-
-        now = int(time.time())
-        today = datetime.fromtimestamp(now, tz=timezone.utc).date()
-        start_date, end_date = get_week_boundaries(today)
+        if start_date is not None:
+            start_date, end_date = get_week_boundaries_for_start(start_date)
+        elif week is not None:
+            start_date, end_date = get_week_boundaries_for_iso_week(week)
+        else:
+            today = datetime.fromtimestamp(int(time.time()), tz=ZoneInfo("America/Los_Angeles")).date()
+            start_date, end_date = get_week_boundaries(today)
 
         activities = get_individual_activities(
             start_date=start_date,
@@ -75,8 +105,8 @@ def main(env_file='.env', db_path='strava.db', dry_run=False):
 
         title = f"Weekly Activities: {_format_title_date_range(start_date, end_date)}"
 
-        if dry_run:
-            print(f"[dry-run] Title: {title}")
+        if not post_to_wordpress:
+            print(f"Title: {title}")
             print(report)
             return 0
 
@@ -90,7 +120,7 @@ def main(env_file='.env', db_path='strava.db', dry_run=False):
             content=report,
         )
 
-        _update_last_post_time(now, db_path=db_path)
+        _update_last_post_time(int(time.time()), db_path=db_path)
 
         print(f"Posted: {result['link']}")
         return 0
@@ -111,7 +141,14 @@ def _format_title_date_range(start_date, end_date):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Post weekly activity report to WordPress.')
-    parser.add_argument('--dry-run', action='store_true', help='Print report without posting.')
+    parser = argparse.ArgumentParser(description='Print or post the weekly activity report.')
+    parser.add_argument(
+        '--post-to-wordpress', action='store_true',
+        help='Publish the report to WordPress. Without this flag, the report is printed to stdout.',
+    )
+    parser.add_argument('--start-date', metavar='YYYY-MM-DD', help='Start date (Monday) of the target week.')
+    parser.add_argument('--week', type=int, metavar='N', help='ISO week number of the current year.')
     args = parser.parse_args()
-    sys.exit(main(dry_run=args.dry_run))
+    if args.start_date and args.week:
+        parser.error('--start-date and --week are mutually exclusive.')
+    sys.exit(main(post_to_wordpress=args.post_to_wordpress, start_date=args.start_date, week=args.week))

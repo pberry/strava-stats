@@ -1,6 +1,22 @@
 """SQLite database for storing Strava activities."""
 import json
 import sqlite3
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+
+def local_date_to_utc_boundaries(date_str, tz_name):
+    """Convert a local date string to UTC start/end boundaries.
+
+    Returns (utc_start, utc_end) as ISO 8601 strings where utc_start is
+    midnight local time converted to UTC, and utc_end is the next midnight.
+    """
+    tz = ZoneInfo(tz_name)
+    local_start = datetime.strptime(date_str, '%Y-%m-%d').replace(tzinfo=tz)
+    local_end = local_start + timedelta(days=1)
+    utc_start = local_start.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    utc_end = local_end.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    return (utc_start, utc_end)
 
 
 def _init_database(db_path):
@@ -68,6 +84,36 @@ def save_activities(activities, db_path='strava.db'):
         raise RuntimeError(f"Failed to save activities to database: {e}")
 
 
+def get_activities_started_after(after, db_path='strava.db'):
+    """Return activities that started after a Unix time (all when after is None)."""
+    _init_database(db_path)
+    # Stored dates are ISO 8601 UTC strings, so they compare in time order
+    since = '' if after is None else (
+        datetime.fromtimestamp(after, tz=timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
+
+    try:
+        with sqlite3.connect(db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT activity_id, date, json_extract(json_payload, '$.name') AS name "
+                "FROM activities WHERE date > ? ORDER BY date", (since,))
+            return [dict(row) for row in rows]
+    except sqlite3.Error as e:
+        raise RuntimeError(f"Failed to query activities from database: {e}")
+
+
+def delete_activities(activity_ids, db_path='strava.db'):
+    """Delete activities by activity_id."""
+    _init_database(db_path)
+
+    try:
+        with sqlite3.connect(db_path) as conn:
+            conn.executemany('DELETE FROM activities WHERE activity_id = ?',
+                             [(activity_id,) for activity_id in activity_ids])
+    except sqlite3.Error as e:
+        raise RuntimeError(f"Failed to delete activities from database: {e}")
+
+
 def get_activities(db_path='strava.db', **filters):
     """Query activities from database."""
     _init_database(db_path)
@@ -85,8 +131,13 @@ def get_activities(db_path='strava.db', **filters):
         raise RuntimeError(f"Failed to query activities from database: {e}")
 
 
-def get_individual_activities(start_date=None, end_date=None, activity_type=None, db_path='strava.db'):
-    """Query individual activities with optional filters."""
+def get_individual_activities(start_date=None, end_date=None, activity_type=None,
+                              timezone='America/Los_Angeles', db_path='strava.db'):
+    """Query individual activities with optional filters.
+
+    Date boundaries are interpreted in the given timezone and converted to UTC
+    for comparison against stored UTC timestamps.
+    """
     _init_database(db_path)
 
     try:
@@ -100,11 +151,13 @@ def get_individual_activities(start_date=None, end_date=None, activity_type=None
             params = []
 
             if start_date:
+                utc_start, _ = local_date_to_utc_boundaries(start_date, timezone)
                 conditions.append("date >= ?")
-                params.append(start_date)
+                params.append(utc_start)
             if end_date:
-                conditions.append("date <= ?")
-                params.append(end_date + "T23:59:59Z")
+                _, utc_end = local_date_to_utc_boundaries(end_date, timezone)
+                conditions.append("date < ?")
+                params.append(utc_end)
             if activity_type:
                 conditions.append("type = ?")
                 params.append(activity_type)

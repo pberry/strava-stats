@@ -1,19 +1,16 @@
 """Tests for Strava authentication."""
-import os
-from dotenv import load_dotenv
+from unittest.mock import patch, Mock
+
+from auth import refresh_access_token
 
 
 def test_refresh_token_returns_access_token():
     """Returns new access token when refreshing with valid refresh token."""
-    load_dotenv()
+    response = Mock(status_code=200)
+    response.json.return_value = {'access_token': 'new_access', 'refresh_token': 'new_refresh'}
 
-    client_id = os.getenv('STRAVA_CLIENT_ID')
-    client_secret = os.getenv('STRAVA_CLIENT_SECRET')
-    refresh_token = os.getenv('STRAVA_REFRESH_TOKEN')
+    with patch('auth.requests.post', return_value=response) as mock_post:
+        result = refresh_access_token('id', 'secret', 'old_refresh')
 
-    from auth import refresh_access_token
-
-    result = refresh_access_token(client_id, client_secret, refresh_token)
-
-    assert 'access_token' in result
-    assert len(result['access_token']) > 0
+    assert result['access_token'] == 'new_access'
+    assert mock_post.call_args.kwargs['data']['refresh_token'] == 'old_refresh'

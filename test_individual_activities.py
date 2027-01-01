@@ -11,7 +11,7 @@ def _sample_activities():
             'id': 1,
             'name': 'Morning Run',
             'type': 'Run',
-            'start_date': '2026-02-17T06:30:00Z',
+            'start_date': '2026-02-17T18:30:00Z',
             'distance': 5000.0,
             'moving_time': 1800,
             'total_elevation_gain': 50.0,
@@ -54,7 +54,7 @@ def test_returns_activity_details_with_name_from_json():
         assert len(results) == 3
         assert results[0]['name'] == 'Morning Run'
         assert results[0]['activity_id'] == 1
-        assert results[0]['date'] == '2026-02-17T06:30:00Z'
+        assert results[0]['date'] == '2026-02-17T18:30:00Z'
         assert results[0]['type'] == 'Run'
         assert results[0]['distance'] == 5000.0
         assert results[0]['time'] == 1800
