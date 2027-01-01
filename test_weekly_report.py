@@ -7,7 +7,7 @@ def _sample_activities():
         {
             'activity_id': 1,
             'name': 'Morning Run',
-            'date': '2026-02-17T06:30:00Z',
+            'local_date': '2026-02-17',
             'type': 'Run',
             'distance': 8046.7,
             'time': 2700,
@@ -16,7 +16,7 @@ def _sample_activities():
         {
             'activity_id': 2,
             'name': 'Trail Hike',
-            'date': '2026-02-18T14:00:00Z',
+            'local_date': '2026-02-18',
             'type': 'Hike',
             'distance': 16093.4,
             'time': 10800,
@@ -25,7 +25,7 @@ def _sample_activities():
         {
             'activity_id': 3,
             'name': 'Evening Run',
-            'date': '2026-02-20T18:00:00Z',
+            'local_date': '2026-02-20',
             'type': 'Run',
             'distance': 4828.0,
             'time': 1800,
@@ -132,7 +132,7 @@ def test_converts_meters_to_miles():
     activities = [{
         'activity_id': 1,
         'name': 'Test Run',
-        'date': '2026-02-17T06:00:00Z',
+        'local_date': '2026-02-17',
         'type': 'Run',
         'distance': 1609.34,
         'time': 600,
@@ -148,7 +148,7 @@ def test_converts_meters_to_feet():
     activities = [{
         'activity_id': 1,
         'name': 'Test Hike',
-        'date': '2026-02-17T06:00:00Z',
+        'local_date': '2026-02-17',
         'type': 'Hike',
         'distance': 5000.0,
         'time': 3600,
@@ -164,7 +164,7 @@ def test_formats_time_hours_and_minutes():
     activities = [{
         'activity_id': 1,
         'name': 'Long Run',
-        'date': '2026-02-17T06:00:00Z',
+        'local_date': '2026-02-17',
         'type': 'Run',
         'distance': 5000.0,
         'time': 5400,
@@ -180,7 +180,7 @@ def test_formats_time_minutes_only():
     activities = [{
         'activity_id': 1,
         'name': 'Short Run',
-        'date': '2026-02-17T06:00:00Z',
+        'local_date': '2026-02-17',
         'type': 'Run',
         'distance': 3000.0,
         'time': 1800,
@@ -215,19 +215,9 @@ def test_empty_activities():
     assert "No activities this week." in report
 
 
-def test_displays_pacific_date_not_utc_date():
-    """Activity at 4 PM Pacific Mar 1 (stored as Mar 2 UTC) displays as Sun 03/01."""
-    activities = [{
-        'activity_id': 17571196464,
-        'name': 'Afternoon Row',
-        'date': '2026-03-02T00:08:22Z',
-        'type': 'Rowing',
-        'distance': 0.0,
-        'time': 1800,
-        'elevation': 0.0,
-    }]
+def test_shows_the_activity_date():
+    activities = [dict(_sample_activities()[0], local_date='2026-03-01')]
 
     report = format_weekly_report(activities, start_date='2026-02-23', end_date='2026-03-01')
 
     assert "Sun 03/01" in report
-    assert "03/02" not in report

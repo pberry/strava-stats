@@ -1,55 +1,9 @@
 """Tests for weekly post CLI orchestrator."""
 import os
-from datetime import date
-from unittest.mock import patch, call
+from unittest.mock import patch
 import pytest
 from sync import SyncResult
-from weekly_post import main, get_week_boundaries, get_week_boundaries_for_start, get_week_boundaries_for_iso_week
-
-
-class TestGetWeekBoundaries:
-    """Tests for get_week_boundaries pure function."""
-
-    def test_returns_monday_through_sunday_when_today_is_sunday(self):
-        assert get_week_boundaries(date(2026, 3, 1)) == ('2026-02-23', '2026-03-01')
-
-    def test_returns_same_day_as_start_when_today_is_monday(self):
-        assert get_week_boundaries(date(2026, 2, 23)) == ('2026-02-23', '2026-03-01')
-
-    def test_returns_correct_window_for_mid_week_day(self):
-        assert get_week_boundaries(date(2026, 2, 25)) == ('2026-02-23', '2026-03-01')
-
-    def test_handles_month_boundary_crossing(self):
-        assert get_week_boundaries(date(2026, 3, 1)) == ('2026-02-23', '2026-03-01')
-
-    def test_handles_year_boundary_crossing(self):
-        assert get_week_boundaries(date(2025, 1, 1)) == ('2024-12-30', '2025-01-05')
-
-
-class TestGetWeekBoundariesForStart:
-    """Tests for get_week_boundaries_for_start."""
-
-    def test_returns_7_day_window_from_given_date(self):
-        assert get_week_boundaries_for_start('2026-03-23') == ('2026-03-23', '2026-03-29')
-
-    def test_handles_month_boundary(self):
-        assert get_week_boundaries_for_start('2026-03-30') == ('2026-03-30', '2026-04-05')
-
-    def test_handles_year_boundary(self):
-        assert get_week_boundaries_for_start('2025-12-29') == ('2025-12-29', '2026-01-04')
-
-
-class TestGetWeekBoundariesForIsoWeek:
-    """Tests for get_week_boundaries_for_iso_week."""
-
-    def test_week_13_of_2026(self):
-        assert get_week_boundaries_for_iso_week(13, year=2026) == ('2026-03-23', '2026-03-29')
-
-    def test_week_1_of_2026(self):
-        assert get_week_boundaries_for_iso_week(1, year=2026) == ('2025-12-29', '2026-01-04')
-
-    def test_week_52_of_2025(self):
-        assert get_week_boundaries_for_iso_week(52, year=2025) == ('2025-12-22', '2025-12-28')
+from weekly_post import main
 
 
 def _mock_env():
@@ -85,55 +39,6 @@ def test_calls_pipeline_in_order(mock_sync, mock_query, mock_format, mock_post):
     mock_query.assert_called_once()
     mock_format.assert_called_once()
     mock_post.assert_called_once()
-
-
-@patch('weekly_post.create_post')
-@patch('weekly_post.format_weekly_report')
-@patch('weekly_post.get_individual_activities')
-@patch('weekly_post.sync_activities')
-def test_uses_pacific_time_not_utc_for_week_boundaries(mock_sync, mock_query, mock_format, mock_post):
-    """Uses Pacific local date, not UTC, to determine current week."""
-    mock_sync.return_value = SyncResult()
-    mock_query.return_value = [{'type': 'Run', 'name': 'Test'}]
-    mock_format.return_value = '# Report'
-    mock_post.return_value = {'id': 1, 'link': 'https://blog.example.com/?p=1'}
-
-    # 2026-03-02 07:00:00 UTC = 2026-03-01 23:00:00 Pacific (still Sunday)
-    # UTC would see Monday Mar 2 → week Mar 2-8 (wrong)
-    # Pacific should see Sunday Mar 1 → week Feb 23 - Mar 1 (correct)
-    sunday_late_evening_pacific = 1772434800
-
-    with patch.dict(os.environ, _mock_env(), clear=False):
-        with patch('weekly_post.time.time', return_value=sunday_late_evening_pacific):
-            main()
-
-    query_call = mock_query.call_args
-    assert query_call[1]['start_date'] == '2026-02-23'
-    assert query_call[1]['end_date'] == '2026-03-01'
-
-
-@patch('weekly_post.create_post')
-@patch('weekly_post.format_weekly_report')
-@patch('weekly_post.get_individual_activities')
-@patch('weekly_post.sync_activities')
-def test_uses_week_boundaries_not_last_post_time(mock_sync, mock_query, mock_format, mock_post):
-    """Uses Monday-Sunday week boundaries regardless of last_post_time."""
-    mock_sync.return_value = SyncResult()
-    mock_query.return_value = [{'type': 'Run', 'name': 'Test'}]
-    mock_format.return_value = '# Report'
-    mock_post.return_value = {'id': 1, 'link': 'https://blog.example.com/?p=1'}
-
-    # 2025-02-28 00:00:00 UTC is a Friday
-    # Monday of that week = Feb 24, Sunday = Mar 2
-    now = 1740700800
-
-    with patch.dict(os.environ, _mock_env(), clear=False):
-        with patch('weekly_post.time.time', return_value=now):
-            main()
-
-    query_call = mock_query.call_args
-    assert query_call[1]['start_date'] == '2025-02-24'
-    assert query_call[1]['end_date'] == '2025-03-02'
 
 
 @patch('weekly_post.get_individual_activities')
@@ -185,45 +90,26 @@ def test_prints_post_url_on_success(mock_sync, mock_query, mock_format, mock_pos
     assert "https://blog.example.com/?p=42" in captured.out
 
 
-class TestStartDateAndWeekOptions:
-    """Tests for --start-date and --week overrides."""
+class TestWeekOptions:
+    """Tests for --date and --week."""
 
     @patch('weekly_post.get_individual_activities')
     @patch('weekly_post.sync_activities')
-    def test_start_date_overrides_current_week(self, mock_sync, mock_query):
+    def test_queries_the_requested_week(self, mock_sync, mock_query):
         mock_sync.return_value = SyncResult()
         mock_query.return_value = []
 
-        with patch.dict(os.environ, _mock_env(), clear=False):
-            main(start_date='2026-03-23')
+        main(day='2026-03-26')
 
-        query_call = mock_query.call_args
-        assert query_call[1]['start_date'] == '2026-03-23'
-        assert query_call[1]['end_date'] == '2026-03-29'
+        assert mock_query.call_args.kwargs['start_date'] == '2026-03-23'
+        assert mock_query.call_args.kwargs['end_date'] == '2026-03-29'
 
-    @patch('weekly_post.get_individual_activities')
     @patch('weekly_post.sync_activities')
-    def test_week_number_uses_explicit_year(self, mock_sync, mock_query):
-        mock_sync.return_value = SyncResult()
-        mock_query.return_value = []
+    def test_bad_week_is_reported_without_syncing(self, mock_sync, capsys):
+        assert main(week=54) == 1
 
-        # Pass year explicitly to avoid coupling to current year
-        from weekly_post import get_week_boundaries_for_iso_week
-        start, end = get_week_boundaries_for_iso_week(13, year=2026)
-        assert start == '2026-03-23'
-        assert end == '2026-03-29'
-
-    @patch('weekly_post.get_individual_activities')
-    @patch('weekly_post.sync_activities')
-    def test_start_date_skips_time_based_lookup(self, mock_sync, mock_query):
-        """When --start-date is given, time.time() should not be called."""
-        mock_sync.return_value = SyncResult()
-        mock_query.return_value = []
-
-        with patch.dict(os.environ, _mock_env(), clear=False):
-            with patch('weekly_post.time.time') as mock_time:
-                main(start_date='2026-03-23')
-                mock_time.assert_not_called()
+        assert "Week must be between 1 and 53" in capsys.readouterr().err
+        mock_sync.assert_not_called()
 
 
 class TestDefaultBehavior:

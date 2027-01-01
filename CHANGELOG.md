@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Activities count on the date where you did them, not the Pacific date ([#5](https://github.com/pberry/strava-stats/issues/5))
+- A plain `weekly_post.py` run on Monday or Tuesday reports the previous week
+- `--week N` means the most recent ISO week N that has started
+- `--date` replaces `--start-date` and reports the week containing that day
+
+### Fixed
+- A bad week number or date gives a short error instead of a traceback
+- Date ranges spanning two years show both
+
+### Changed
 - Sync now re-reads a 15-day window, picking up late uploads and edits, and removing activities deleted on Strava (at most 10 per run) ([#2](https://github.com/pberry/strava-stats/issues/2))
 - `sync.py` refreshes the access token automatically
 - Activities are fetched 200 per page, with a request timeout
