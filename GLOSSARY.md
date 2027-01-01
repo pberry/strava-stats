@@ -11,3 +11,10 @@ _Avoid_: Workout, entry
 **Sync**:
 Bringing the local copy into agreement with Strava: new activities are added, edited ones updated, and deleted ones removed.
 _Avoid_: Fetch, import, download
+
+**Activity date**:
+The calendar date, where the athlete was at the time, on which an Activity started.
+_Avoid_: UTC date, Pacific date
+
+**Week**:
+Monday through Sunday of Activity dates, numbered by the ISO week calendar.
