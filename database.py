@@ -84,6 +84,36 @@ def save_activities(activities, db_path='strava.db'):
         raise RuntimeError(f"Failed to save activities to database: {e}")
 
 
+def get_activities_started_after(after, db_path='strava.db'):
+    """Return activities that started after a Unix time (all when after is None)."""
+    _init_database(db_path)
+    # Stored dates are ISO 8601 UTC strings, so they compare in time order
+    since = '' if after is None else (
+        datetime.fromtimestamp(after, tz=timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
+
+    try:
+        with sqlite3.connect(db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT activity_id, date, json_extract(json_payload, '$.name') AS name "
+                "FROM activities WHERE date > ? ORDER BY date", (since,))
+            return [dict(row) for row in rows]
+    except sqlite3.Error as e:
+        raise RuntimeError(f"Failed to query activities from database: {e}")
+
+
+def delete_activities(activity_ids, db_path='strava.db'):
+    """Delete activities by activity_id."""
+    _init_database(db_path)
+
+    try:
+        with sqlite3.connect(db_path) as conn:
+            conn.executemany('DELETE FROM activities WHERE activity_id = ?',
+                             [(activity_id,) for activity_id in activity_ids])
+    except sqlite3.Error as e:
+        raise RuntimeError(f"Failed to delete activities from database: {e}")
+
+
 def get_activities(db_path='strava.db', **filters):
     """Query activities from database."""
     _init_database(db_path)

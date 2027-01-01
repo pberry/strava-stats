@@ -113,9 +113,15 @@ Sync your Strava activities to the local database:
 python sync.py
 ```
 
-On first run, this fetches all your activities. Subsequent runs only fetch new activities since the last sync.
+Sync makes the local copy agree with Strava. The first run fetches everything. Later runs re-read every activity that started since 15 days before the previous sync, then:
 
-The sync includes a 1-hour lookback window (configurable via `STRAVA_SYNC_LOOKBACK_SECONDS`) to catch activities that may have synced late from your device.
+- add new activities, including late uploads
+- update edited ones
+- remove ones no longer on Strava (including any switched to "Only You"), listing each
+
+If more than 10 activities would be removed, none are, and you get a warning. Changes to activities older than the window are not picked up. To rebuild from scratch, move `strava.db` aside and sync again.
+
+Both `sync.py` and `weekly_post.py` refresh the access token when needed.
 
 ### Generate Reports
 
@@ -195,7 +201,7 @@ Or for macOS, create `~/Library/LaunchAgents/com.strava-stats.weekly-post.plist`
 
 The script:
 1. Refreshes Strava token (only if expired)
-2. Syncs new activities
+2. Syncs with Strava (see [Sync Activities](#sync-activities))
 3. Generates weekly HTML report grouped by activity type (h2 heading per type)
 4. Prints the report to stdout, or with `--post-to-wordpress`, posts it to WordPress as a published post
 5. Tracks last post time for incremental reporting (only when actually posted)
@@ -248,8 +254,8 @@ The SQLite database (`strava.db`) contains:
   - Includes: name, type, distance, moving_time, elapsed_time, elevation_gain, start_date
   - Full activity JSON stored in `json_data` column
 
-- `metadata` table: Tracks sync state
-  - `last_sync_timestamp`: Unix timestamp of last successful sync
+- `sync_metadata` table: Tracks sync state
+  - `last_sync`: Unix timestamp of last successful sync
 
 ## Environment Variables
 
@@ -259,7 +265,6 @@ The SQLite database (`strava.db`) contains:
 | `STRAVA_CLIENT_SECRET` | Your Strava API client secret | Yes |
 | `STRAVA_ACCESS_TOKEN` | OAuth access token (expires after 6 hours, auto-refreshed) | Auto |
 | `STRAVA_REFRESH_TOKEN` | OAuth refresh token (used to get new access tokens) | Auto |
-| `STRAVA_SYNC_LOOKBACK_SECONDS` | Sync lookback window in seconds | No (default: 3600) |
 | `STRAVA_TOKEN_EXPIRES_AT` | Token expiry timestamp (managed automatically) | Auto |
 | `WP_URL` | WordPress site URL | For weekly posting |
 | `WP_USERNAME` | WordPress username | For weekly posting |

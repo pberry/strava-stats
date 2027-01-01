@@ -3,6 +3,7 @@ import os
 from datetime import date
 from unittest.mock import patch, call
 import pytest
+from sync import SyncResult
 from weekly_post import main, get_week_boundaries, get_week_boundaries_for_start, get_week_boundaries_for_iso_week
 
 
@@ -68,11 +69,9 @@ def _mock_env():
 @patch('weekly_post.format_weekly_report')
 @patch('weekly_post.get_individual_activities')
 @patch('weekly_post.sync_activities')
-@patch('weekly_post.get_access_token')
-def test_calls_pipeline_in_order(mock_token, mock_sync, mock_query, mock_format, mock_post):
+def test_calls_pipeline_in_order(mock_sync, mock_query, mock_format, mock_post):
     """Calls pipeline steps in correct order."""
-    mock_token.return_value = 'access_token'
-    mock_sync.return_value = 5
+    mock_sync.return_value = SyncResult()
     mock_query.return_value = [{'type': 'Run', 'name': 'Test'}]
     mock_format.return_value = '<h1>Report</h1>'
     mock_post.return_value = {'id': 1, 'link': 'https://blog.example.com/?p=1'}
@@ -82,7 +81,6 @@ def test_calls_pipeline_in_order(mock_token, mock_sync, mock_query, mock_format,
             result = main(post_to_wordpress=True)
 
     assert result == 0
-    mock_token.assert_called_once()
     mock_sync.assert_called_once()
     mock_query.assert_called_once()
     mock_format.assert_called_once()
@@ -93,11 +91,9 @@ def test_calls_pipeline_in_order(mock_token, mock_sync, mock_query, mock_format,
 @patch('weekly_post.format_weekly_report')
 @patch('weekly_post.get_individual_activities')
 @patch('weekly_post.sync_activities')
-@patch('weekly_post.get_access_token')
-def test_uses_pacific_time_not_utc_for_week_boundaries(mock_token, mock_sync, mock_query, mock_format, mock_post):
+def test_uses_pacific_time_not_utc_for_week_boundaries(mock_sync, mock_query, mock_format, mock_post):
     """Uses Pacific local date, not UTC, to determine current week."""
-    mock_token.return_value = 'access_token'
-    mock_sync.return_value = 0
+    mock_sync.return_value = SyncResult()
     mock_query.return_value = [{'type': 'Run', 'name': 'Test'}]
     mock_format.return_value = '# Report'
     mock_post.return_value = {'id': 1, 'link': 'https://blog.example.com/?p=1'}
@@ -120,11 +116,9 @@ def test_uses_pacific_time_not_utc_for_week_boundaries(mock_token, mock_sync, mo
 @patch('weekly_post.format_weekly_report')
 @patch('weekly_post.get_individual_activities')
 @patch('weekly_post.sync_activities')
-@patch('weekly_post.get_access_token')
-def test_uses_week_boundaries_not_last_post_time(mock_token, mock_sync, mock_query, mock_format, mock_post):
+def test_uses_week_boundaries_not_last_post_time(mock_sync, mock_query, mock_format, mock_post):
     """Uses Monday-Sunday week boundaries regardless of last_post_time."""
-    mock_token.return_value = 'access_token'
-    mock_sync.return_value = 0
+    mock_sync.return_value = SyncResult()
     mock_query.return_value = [{'type': 'Run', 'name': 'Test'}]
     mock_format.return_value = '# Report'
     mock_post.return_value = {'id': 1, 'link': 'https://blog.example.com/?p=1'}
@@ -144,11 +138,9 @@ def test_uses_week_boundaries_not_last_post_time(mock_token, mock_sync, mock_que
 
 @patch('weekly_post.get_individual_activities')
 @patch('weekly_post.sync_activities')
-@patch('weekly_post.get_access_token')
-def test_skips_posting_when_no_activities(mock_token, mock_sync, mock_query, capsys):
+def test_skips_posting_when_no_activities(mock_sync, mock_query, capsys):
     """Skips posting when no activities found (returns 0)."""
-    mock_token.return_value = 'access_token'
-    mock_sync.return_value = 0
+    mock_sync.return_value = SyncResult()
     mock_query.return_value = []
 
     with patch.dict(os.environ, _mock_env(), clear=False):
@@ -160,10 +152,10 @@ def test_skips_posting_when_no_activities(mock_token, mock_sync, mock_query, cap
     assert "No activities" in captured.out
 
 
-@patch('weekly_post.get_access_token')
-def test_returns_1_on_runtime_error(mock_token, capsys):
+@patch('weekly_post.sync_activities')
+def test_returns_1_on_runtime_error(mock_sync, capsys):
     """Returns 1 on RuntimeError."""
-    mock_token.side_effect = RuntimeError("Token refresh failed")
+    mock_sync.side_effect = RuntimeError("Token refresh failed")
 
     with patch.dict(os.environ, _mock_env(), clear=False):
         result = main()
@@ -177,11 +169,9 @@ def test_returns_1_on_runtime_error(mock_token, capsys):
 @patch('weekly_post.format_weekly_report')
 @patch('weekly_post.get_individual_activities')
 @patch('weekly_post.sync_activities')
-@patch('weekly_post.get_access_token')
-def test_prints_post_url_on_success(mock_token, mock_sync, mock_query, mock_format, mock_post, capsys):
+def test_prints_post_url_on_success(mock_sync, mock_query, mock_format, mock_post, capsys):
     """Prints post URL on success."""
-    mock_token.return_value = 'access_token'
-    mock_sync.return_value = 1
+    mock_sync.return_value = SyncResult()
     mock_query.return_value = [{'type': 'Run', 'name': 'Test'}]
     mock_format.return_value = '<h1>Report</h1>'
     mock_post.return_value = {'id': 42, 'link': 'https://blog.example.com/?p=42'}
@@ -200,10 +190,8 @@ class TestStartDateAndWeekOptions:
 
     @patch('weekly_post.get_individual_activities')
     @patch('weekly_post.sync_activities')
-    @patch('weekly_post.get_access_token')
-    def test_start_date_overrides_current_week(self, mock_token, mock_sync, mock_query):
-        mock_token.return_value = 'access_token'
-        mock_sync.return_value = 0
+    def test_start_date_overrides_current_week(self, mock_sync, mock_query):
+        mock_sync.return_value = SyncResult()
         mock_query.return_value = []
 
         with patch.dict(os.environ, _mock_env(), clear=False):
@@ -215,10 +203,8 @@ class TestStartDateAndWeekOptions:
 
     @patch('weekly_post.get_individual_activities')
     @patch('weekly_post.sync_activities')
-    @patch('weekly_post.get_access_token')
-    def test_week_number_uses_explicit_year(self, mock_token, mock_sync, mock_query):
-        mock_token.return_value = 'access_token'
-        mock_sync.return_value = 0
+    def test_week_number_uses_explicit_year(self, mock_sync, mock_query):
+        mock_sync.return_value = SyncResult()
         mock_query.return_value = []
 
         # Pass year explicitly to avoid coupling to current year
@@ -229,11 +215,9 @@ class TestStartDateAndWeekOptions:
 
     @patch('weekly_post.get_individual_activities')
     @patch('weekly_post.sync_activities')
-    @patch('weekly_post.get_access_token')
-    def test_start_date_skips_time_based_lookup(self, mock_token, mock_sync, mock_query):
+    def test_start_date_skips_time_based_lookup(self, mock_sync, mock_query):
         """When --start-date is given, time.time() should not be called."""
-        mock_token.return_value = 'access_token'
-        mock_sync.return_value = 0
+        mock_sync.return_value = SyncResult()
         mock_query.return_value = []
 
         with patch.dict(os.environ, _mock_env(), clear=False):
@@ -249,13 +233,11 @@ class TestDefaultBehavior:
     @patch('weekly_post.format_weekly_report')
     @patch('weekly_post.get_individual_activities')
     @patch('weekly_post.sync_activities')
-    @patch('weekly_post.get_access_token')
     def test_prints_report_without_posting_by_default(
-        self, mock_token, mock_sync, mock_query, mock_format, mock_post, capsys
+        self, mock_sync, mock_query, mock_format, mock_post, capsys
     ):
         """Default run prints title and HTML report body, does not call create_post."""
-        mock_token.return_value = 'access_token'
-        mock_sync.return_value = 1
+        mock_sync.return_value = SyncResult()
         mock_query.return_value = [{'type': 'Run', 'name': 'Morning Run'}]
         mock_format.return_value = '<h1>Weekly report content</h1>'
 
@@ -272,13 +254,11 @@ class TestDefaultBehavior:
     @patch('weekly_post.format_weekly_report')
     @patch('weekly_post.get_individual_activities')
     @patch('weekly_post.sync_activities')
-    @patch('weekly_post.get_access_token')
     def test_does_not_update_last_post_time_by_default(
-        self, mock_token, mock_sync, mock_query, mock_format
+        self, mock_sync, mock_query, mock_format
     ):
         """Default run does not persist last_post_time."""
-        mock_token.return_value = 'access_token'
-        mock_sync.return_value = 1
+        mock_sync.return_value = SyncResult()
         mock_query.return_value = [{'type': 'Run', 'name': 'Morning Run'}]
         mock_format.return_value = '<h1>Report</h1>'
 
@@ -292,13 +272,11 @@ class TestDefaultBehavior:
     @patch('weekly_post.format_weekly_report')
     @patch('weekly_post.get_individual_activities')
     @patch('weekly_post.sync_activities')
-    @patch('weekly_post.get_access_token')
     def test_default_still_syncs_and_formats(
-        self, mock_token, mock_sync, mock_query, mock_format
+        self, mock_sync, mock_query, mock_format
     ):
         """Default run still syncs activities and formats the report."""
-        mock_token.return_value = 'access_token'
-        mock_sync.return_value = 2
+        mock_sync.return_value = SyncResult()
         mock_query.return_value = [{'type': 'Run', 'name': 'Morning Run'}]
         mock_format.return_value = '<h1>Report</h1>'
 
@@ -313,13 +291,11 @@ class TestDefaultBehavior:
     @patch('weekly_post.format_weekly_report')
     @patch('weekly_post.get_individual_activities')
     @patch('weekly_post.sync_activities')
-    @patch('weekly_post.get_access_token')
     def test_does_not_load_wp_credentials_by_default(
-        self, mock_token, mock_sync, mock_query, mock_format, mock_creds
+        self, mock_sync, mock_query, mock_format, mock_creds
     ):
         """Default run never touches WordPress credentials."""
-        mock_token.return_value = 'access_token'
-        mock_sync.return_value = 1
+        mock_sync.return_value = SyncResult()
         mock_query.return_value = [{'type': 'Run', 'name': 'Morning Run'}]
         mock_format.return_value = '<h1>Report</h1>'
 
@@ -337,13 +313,11 @@ class TestPostToWordpress:
     @patch('weekly_post.format_weekly_report')
     @patch('weekly_post.get_individual_activities')
     @patch('weekly_post.sync_activities')
-    @patch('weekly_post.get_access_token')
     def test_posts_and_prints_link(
-        self, mock_token, mock_sync, mock_query, mock_format, mock_post, capsys
+        self, mock_sync, mock_query, mock_format, mock_post, capsys
     ):
         """Posts to WordPress and prints the resulting link, and updates last_post_time."""
-        mock_token.return_value = 'access_token'
-        mock_sync.return_value = 1
+        mock_sync.return_value = SyncResult()
         mock_query.return_value = [{'type': 'Run', 'name': 'Morning Run'}]
         mock_format.return_value = '<h1>Weekly report content</h1>'
         mock_post.return_value = {'id': 42, 'link': 'https://blog.example.com/?p=42'}

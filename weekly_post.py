@@ -7,8 +7,7 @@ import time
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from token_manager import get_access_token
-from sync import sync_activities
+from sync import sync_activities, describe
 from database import get_individual_activities, _init_database
 from weekly_report import format_weekly_report
 from wordpress import create_post, load_wp_credentials
@@ -79,9 +78,10 @@ def main(env_file='.env', db_path='strava.db', post_to_wordpress=False, start_da
     week: ISO week number (int) to use; defaults to the current year.
     """
     try:
-        access_token = get_access_token(env_file=env_file)
-
-        sync_activities(access_token=access_token, db_path=db_path)
+        result = sync_activities(db_path=db_path, env_file=env_file)
+        # stderr keeps stdout to the report itself
+        for text in describe(result):
+            print(text, file=sys.stderr)
 
         if start_date is not None:
             start_date, end_date = get_week_boundaries_for_start(start_date)

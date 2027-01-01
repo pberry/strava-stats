@@ -7,13 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-- Date filters now use local (`America/Los_Angeles`) day boundaries instead of UTC, so evening activities land in the correct day and week
-
 ### Changed
+- Sync now re-reads a 15-day window, picking up late uploads and edits, and removing activities deleted on Strava (at most 10 per run) ([#2](https://github.com/pberry/strava-stats/issues/2))
+- `sync.py` refreshes the access token automatically
+- Activities are fetched 200 per page, with a request timeout
+- Tests can no longer reach the real database, `.env` or network
 - `weekly_post.py` now prints the report to stdout by default; posting to WordPress requires the new `--post-to-wordpress` flag (previously posting was the default, gated by an opt-in `--dry-run`)
 - Weekly report output is now HTML (generated directly by `weekly_report.py`), grouped under an `<h2>` heading per activity type, instead of a flat markdown list
 - `wordpress.create_post()` now sends `content` straight through instead of converting markdown to HTML; the now-unused `_markdown_to_html()` helper was removed
+
+### Fixed
+- Date filters now use local (`America/Los_Angeles`) day boundaries instead of UTC, so evening activities land in the correct day and week
+
+### Removed
+- `STRAVA_SYNC_LOOKBACK_SECONDS`, which had no effect when set in `.env`
 
 ## [0.3.0] - 2026-02-28
 
