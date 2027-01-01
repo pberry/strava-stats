@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 import requests
 
-from database import get_individual_activities, get_last_sync
+from database import get_activities, get_last_sync
 from sync import sync_activities
 
 
@@ -45,7 +45,7 @@ def run_sync(strava, monkeypatch):
 
 
 def _local_names():
-    return [a['name'] for a in get_individual_activities(db_path='strava.db')]
+    return [a.name for a in get_activities(db_path='strava.db')]
 
 
 def test_first_sync_stores_everything(strava, run_sync):
@@ -85,7 +85,7 @@ def test_activity_deleted_on_strava_is_removed_and_reported(strava, run_sync):
     result = run_sync('2026-03-03T00:00:00Z')
 
     assert _local_names() == ['Keep']
-    assert [a['name'] for a in result.removed] == ['Delete me']
+    assert [a.name for a in result.removed] == ['Delete me']
 
 
 def test_activities_older_than_the_window_are_never_removed(strava, run_sync):

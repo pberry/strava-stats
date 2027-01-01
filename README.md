@@ -219,9 +219,9 @@ strava-stats/
 ├── activity_report.py   # Activity miles calculator
 ├── combined_report.py   # Multi-activity report formatter
 ├── weekly_report.py     # Weekly activity report formatter
+├── activity_calendar.py # Week and date rules
 ├── wordpress.py         # WordPress REST API client
 ├── markdown_formatter.py # Markdown output formatting
-├── query_engine.py      # Activity filtering and aggregation
 ├── test_*.py            # Test files
 ├── requirements.txt     # Python dependencies
 ├── .env                 # Configuration (not in git)

@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A plain `weekly_post.py` run on Monday or Tuesday reports the previous week
 - `--week N` means the most recent ISO week N that has started
 - `--date` replaces `--start-date` and reports the week containing that day
+- Sync lists removed and held-back activities by the date where you did them, not the UTC date ([#11](https://github.com/pberry/strava-stats/issues/11))
 
 ### Fixed
 - `authorize.py` saves the token expiry and no longer needs empty token lines in `.env`

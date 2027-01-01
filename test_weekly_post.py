@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from database import save_activities
+from database import Activity, save_activities
 from sync import SyncResult
 from weekly_post import main
 
@@ -58,12 +58,13 @@ def test_posts_nothing_for_an_empty_week(wordpress, capsys):
 
 
 def test_sync_removals_go_to_stderr(sync, capsys):
-    sync.return_value = SyncResult(removed=[{'date': '2026-03-20T00:00:00Z', 'name': 'Gone'}])
+    gone = Activity(2, 'Gone', 'Run', '2026-03-20', 5000.0, 1800, 50.0)
+    sync.return_value = SyncResult(removed=[gone], held_back=[gone])
 
     main(day='2026-03-26')
 
     captured = capsys.readouterr()
-    assert 'Gone' in captured.err
+    assert captured.err.count('  2026-03-20 Gone') == 2
     assert 'Gone' not in captured.out
 
 
