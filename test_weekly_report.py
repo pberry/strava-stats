@@ -3,7 +3,7 @@ import itertools
 
 import pytest
 
-from database import save_activities
+from database import apply_sync
 from weekly_report import build_weekly_report
 
 METERS_PER_MILE = 1609.34
@@ -21,7 +21,7 @@ def _activity(name='Morning Run', type='Run', day='2026-02-17', miles=5.0,
 
 
 def _report(*activities):
-    save_activities(list(activities), db_path='strava.db')
+    apply_sync(list(activities), db_path='strava.db')
     return build_weekly_report('2026-02-16', '2026-02-22', db_path='strava.db')
 
 

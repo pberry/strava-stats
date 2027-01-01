@@ -203,7 +203,6 @@ The script:
 2. Syncs with Strava (see [Sync Activities](#sync-activities))
 3. Builds the weekly report: an HTML body grouped by activity type, with the week in the post title. Zero distance and elevation are left out
 4. Prints the report to stdout, or with `--post-to-wordpress`, posts it to WordPress as a published post
-5. Tracks last post time for incremental reporting (only when actually posted)
 
 ## Project Structure
 
@@ -220,9 +219,9 @@ strava-stats/
 ├── activity_report.py   # Activity miles calculator
 ├── combined_report.py   # Multi-activity report formatter
 ├── weekly_report.py     # Weekly activity report formatter
+├── activity_calendar.py # Week and date rules
 ├── wordpress.py         # WordPress REST API client
 ├── markdown_formatter.py # Markdown output formatting
-├── query_engine.py      # Activity filtering and aggregation
 ├── test_*.py            # Test files
 ├── requirements.txt     # Python dependencies
 ├── .env                 # Configuration (not in git)
@@ -247,10 +246,9 @@ pytest -v
 
 The SQLite database (`strava.db`) contains:
 
-- `activities` table: Stores activity metadata and full JSON payload
-  - Indexed by `activity_id` (Strava's unique ID)
-  - Includes: name, type, distance, moving_time, elapsed_time, elevation_gain, start_date
-  - Full activity JSON stored in `json_data` column
+- `activities` table: one row per activity
+  - `activity_id` (Strava's unique ID), `date` (start time in UTC), `type`, `distance` (meters), `time` (moving seconds), `elevation` (meters)
+  - Full activity JSON in `json_payload`, which holds the name and local start date
 
 - `sync_metadata` table: Tracks sync state
   - `last_sync`: Unix timestamp of last successful sync

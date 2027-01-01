@@ -3,44 +3,11 @@
 import argparse
 import os
 import sys
-import time
-import sqlite3
 from sync import sync_activities, describe
-from database import _init_database
 from activity_calendar import requested_week, format_date_range
 from weekly_report import build_weekly_report
 from wordpress import create_post
 from credentials import wordpress_login
-
-
-def _get_last_post_time(db_path='strava.db'):
-    """Get timestamp of last successful post from sync_metadata."""
-    _init_database(db_path)
-    try:
-        with sqlite3.connect(db_path) as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                "SELECT value FROM sync_metadata WHERE key = 'last_post_time'"
-            )
-            row = cursor.fetchone()
-            if row is None:
-                return None
-            return int(row[0])
-    except sqlite3.Error as e:
-        raise RuntimeError(f"Failed to get last post time: {e}")
-
-
-def _update_last_post_time(timestamp, db_path='strava.db'):
-    """Update timestamp of last successful post in sync_metadata."""
-    _init_database(db_path)
-    try:
-        with sqlite3.connect(db_path) as conn:
-            conn.execute(
-                "INSERT OR REPLACE INTO sync_metadata (key, value) VALUES ('last_post_time', ?)",
-                (str(timestamp),)
-            )
-    except sqlite3.Error as e:
-        raise RuntimeError(f"Failed to update last post time: {e}")
 
 
 def main(env_file='.env', db_path='strava.db', post_to_wordpress=False, day=None, week=None):
@@ -83,8 +50,6 @@ def main(env_file='.env', db_path='strava.db', post_to_wordpress=False, day=None
             title=report.title,
             content=report.body,
         )
-
-        _update_last_post_time(int(time.time()), db_path=db_path)
 
         print(f"Posted: {result['link']}")
         return 0

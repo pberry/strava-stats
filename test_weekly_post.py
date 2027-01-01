@@ -4,13 +4,13 @@ from unittest.mock import patch
 
 import pytest
 
-from database import save_activities
+from database import Activity, apply_sync
 from sync import SyncResult
-from weekly_post import main, _get_last_post_time
+from weekly_post import main
 
 @pytest.fixture(autouse=True)
 def stored_activity():
-    save_activities([{
+    apply_sync([{
         'id': 1, 'name': 'Morning Run', 'type': 'Run',
         'start_date': '2026-03-24T14:00:00Z', 'start_date_local': '2026-03-24T07:00:00Z',
         'distance': 5000.0, 'moving_time': 1800, 'total_elevation_gain': 50.0,
@@ -39,17 +39,15 @@ def test_prints_the_report_without_posting_by_default(wordpress, capsys):
     assert out.startswith('Title: Weekly Activities: Mar 23-29, 2026\n<h2>Runs</h2>')
     assert 'Morning Run' in out
     wordpress.assert_not_called()
-    assert _get_last_post_time() is None
 
 
-def test_posts_the_report_and_records_it(wordpress, capsys):
+def test_posts_the_report(wordpress, capsys):
     assert main(post_to_wordpress=True, day='2026-03-26') == 0
 
     sent = wordpress.call_args.kwargs
     assert sent['title'] == 'Weekly Activities: Mar 23-29, 2026'
     assert 'Morning Run' in sent['content']
     assert 'Posted: https://blog.example.com/?p=42' in capsys.readouterr().out
-    assert _get_last_post_time() is not None
 
 
 def test_posts_nothing_for_an_empty_week(wordpress, capsys):
@@ -60,12 +58,13 @@ def test_posts_nothing_for_an_empty_week(wordpress, capsys):
 
 
 def test_sync_removals_go_to_stderr(sync, capsys):
-    sync.return_value = SyncResult(removed=[{'date': '2026-03-20T00:00:00Z', 'name': 'Gone'}])
+    gone = Activity(2, 'Gone', 'Run', '2026-03-20', 5000.0, 1800, 50.0)
+    sync.return_value = SyncResult(removed=[gone], held_back=[gone])
 
     main(day='2026-03-26')
 
     captured = capsys.readouterr()
-    assert 'Gone' in captured.err
+    assert captured.err.count('  2026-03-20 Gone') == 2
     assert 'Gone' not in captured.out
 
 

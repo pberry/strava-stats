@@ -6,10 +6,7 @@ from dataclasses import dataclass, field
 import requests
 from strava_api import fetch_activities
 from credentials import strava_access_token
-from database import (
-    save_activities, delete_activities, get_activities_started_after,
-    get_last_sync, update_last_sync,
-)
+from database import apply_sync, get_activities_started_after, get_last_sync
 
 # Every sync re-reads this far back from the previous one, so late uploads
 # and edits are picked up
@@ -21,7 +18,7 @@ MAX_REMOVALS = 10
 
 @dataclass
 class SyncResult:
-    """What a sync changed. Activities are dicts with activity_id, date and name."""
+    """What a sync changed."""
     fetched: int = 0
     removed: list = field(default_factory=list)
     held_back: list = field(default_factory=list)  # missing, but too many to remove
@@ -41,15 +38,14 @@ def sync_activities(db_path='strava.db', fetch=None, env_file='.env'):
     activities = fetch(after=after)
     fetched_ids = {a['id'] for a in activities}
     missing = [a for a in get_activities_started_after(after, db_path=db_path)
-               if a['activity_id'] not in fetched_ids]
+               if a.id not in fetched_ids]
 
     held_back = []
     if len(missing) > MAX_REMOVALS:
         missing, held_back = [], missing
 
-    save_activities(activities, db_path=db_path)
-    delete_activities([a['activity_id'] for a in missing], db_path=db_path)
-    update_last_sync(started, db_path=db_path)
+    apply_sync(activities, removed_ids=[a.id for a in missing],
+               synced_at=started, db_path=db_path)
 
     return SyncResult(fetched=len(activities), removed=missing, held_back=held_back)
 
@@ -68,7 +64,7 @@ def _strava(env_file):
 def describe(result):
     """Return lines telling the user what a sync removed or held back."""
     def line(activity):
-        return f"  {activity['date'][:10]} (UTC) {activity['name']}"
+        return f"  {activity.activity_date} {activity.name}"
 
     lines = []
     if result.removed:
