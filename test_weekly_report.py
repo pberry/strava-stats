@@ -1,223 +1,94 @@
-"""Tests for weekly report formatter."""
-from weekly_report import format_weekly_report
+"""Tests for the weekly report, from stored activities to finished post."""
+import itertools
+
+import pytest
+
+from database import save_activities
+from weekly_report import build_weekly_report
+
+METERS_PER_MILE = 1609.34
+_ids = itertools.count(1)
 
 
-def _sample_activities():
-    return [
-        {
-            'activity_id': 1,
-            'name': 'Morning Run',
-            'local_date': '2026-02-17',
-            'type': 'Run',
-            'distance': 8046.7,
-            'time': 2700,
-            'elevation': 30.48,
-        },
-        {
-            'activity_id': 2,
-            'name': 'Trail Hike',
-            'local_date': '2026-02-18',
-            'type': 'Hike',
-            'distance': 16093.4,
-            'time': 10800,
-            'elevation': 304.8,
-        },
-        {
-            'activity_id': 3,
-            'name': 'Evening Run',
-            'local_date': '2026-02-20',
-            'type': 'Run',
-            'distance': 4828.0,
-            'time': 1800,
-            'elevation': 15.24,
-        },
-    ]
+def _activity(name='Morning Run', type='Run', day='2026-02-17', miles=5.0,
+              seconds=2700, elevation_m=30.48):
+    return {
+        'id': next(_ids), 'name': name, 'type': type,
+        'start_date': f'{day}T14:00:00Z', 'start_date_local': f'{day}T06:00:00Z',
+        'distance': miles * METERS_PER_MILE, 'moving_time': seconds,
+        'total_elevation_gain': elevation_m,
+    }
 
 
-def test_title_includes_date_range():
-    """Title includes date range: 'Activities: Feb 17-23, 2026'."""
-    report = format_weekly_report(
-        _sample_activities(),
-        start_date='2026-02-17',
-        end_date='2026-02-23',
-    )
-
-    assert "Activities: Feb 17-23, 2026" in report
+def _report(*activities):
+    save_activities(list(activities), db_path='strava.db')
+    return build_weekly_report('2026-02-16', '2026-02-22', db_path='strava.db')
 
 
-def test_title_date_range_spanning_months():
-    """Date range spanning months: 'Activities: Jan 28 - Feb 3, 2026'."""
-    report = format_weekly_report(
-        _sample_activities(),
-        start_date='2026-01-28',
-        end_date='2026-02-03',
-    )
-
-    assert "Activities: Jan 28 - Feb 3, 2026" in report
+def test_a_week_without_activities_has_no_report():
+    assert _report(_activity(day='2026-03-10')) is None
 
 
-def test_activity_shows_details():
-    """Each activity shows day-of-week, name, type, distance, time, elevation."""
-    report = format_weekly_report(
-        _sample_activities(),
-        start_date='2026-02-17',
-        end_date='2026-02-23',
-    )
+def test_title_names_the_week_and_the_body_does_not_repeat_it():
+    report = _report(_activity())
 
-    assert "Morning Run" in report
-    assert "5.00 mi" in report
-    assert "45m" in report
-    assert "100 ft" in report
+    assert report.title == 'Weekly Activities: Feb 16-22, 2026'
+    assert '<h1>' not in report.body
 
 
-def test_activity_name_links_to_strava():
-    """Each activity name is an HTML link to its Strava activity page."""
-    report = format_weekly_report(
-        _sample_activities(),
-        start_date='2026-02-17',
-        end_date='2026-02-23',
-    )
+def test_a_line_links_to_strava_and_shows_the_details():
+    activity = _activity()
 
-    assert '<a href="https://www.strava.com/activities/1">Morning Run</a>' in report
-    assert '<a href="https://www.strava.com/activities/2">Trail Hike</a>' in report
-    assert '<a href="https://www.strava.com/activities/3">Evening Run</a>' in report
+    body = _report(activity).body
+
+    assert (f'<li><strong>Tue 02/17</strong>: <a href="https://www.strava.com/activities/{activity["id"]}">'
+            'Morning Run</a> — 5.00 mi, 45m, 100 ft</li>') in body
 
 
-def test_output_is_html_not_markdown():
-    """Report is HTML: headings, list markup, and links use tags, not markdown syntax."""
-    report = format_weekly_report(
-        _sample_activities(),
-        start_date='2026-02-17',
-        end_date='2026-02-23',
-    )
+def test_activity_names_are_escaped():
+    body = _report(_activity(name='Hill <repeats> & "more"')).body
 
-    assert "<h1>" in report
-    assert "<ul>" in report
-    assert "<li>" in report
-    assert not report.startswith("# ")
-    assert "](https://www.strava.com" not in report
+    assert 'Hill &lt;repeats&gt; &amp; &quot;more&quot;</a>' in body
 
 
-def test_groups_activities_by_type_with_h2_headings():
-    """Each activity type gets its own h2 heading."""
-    report = format_weekly_report(
-        _sample_activities(),
-        start_date='2026-02-17',
-        end_date='2026-02-23',
-    )
+def test_zero_distance_and_elevation_are_left_out():
+    body = _report(_activity(name='Erg', type='Rowing', miles=0, seconds=1800, elevation_m=0)).body
 
-    assert "<h2>Runs</h2>" in report
-    assert "<h2>Hikes</h2>" in report
+    assert 'Erg</a> — 30m</li>' in body
+    assert '<strong>Totals</strong>: 30m — 1 Rowing</p>' in body
 
 
-def test_activities_appear_under_their_type_heading():
-    """Activities are grouped under their type's heading, not interleaved by date."""
-    report = format_weekly_report(
-        _sample_activities(),
-        start_date='2026-02-17',
-        end_date='2026-02-23',
-    )
+def test_activities_are_grouped_under_their_type():
+    body = _report(
+        _activity(name='First run', day='2026-02-16'),
+        _activity(name='A hike', type='Hike', day='2026-02-17'),
+        _activity(name='Second run', day='2026-02-18'),
+    ).body
 
-    runs_index = report.index("<h2>Runs</h2>")
-    hikes_index = report.index("<h2>Hikes</h2>")
-    morning_run_index = report.index("Morning Run")
-    evening_run_index = report.index("Evening Run")
-    trail_hike_index = report.index("Trail Hike")
-
-    assert runs_index < morning_run_index < evening_run_index < hikes_index < trail_hike_index
+    order = ['<h2>Runs</h2>', 'First run', 'Second run', '<h2>Hikes</h2>', 'A hike']
+    assert sorted(order, key=body.index) == order
 
 
-def test_converts_meters_to_miles():
-    """Converts distance from meters to miles (÷ 1609.34)."""
-    activities = [{
-        'activity_id': 1,
-        'name': 'Test Run',
-        'local_date': '2026-02-17',
-        'type': 'Run',
-        'distance': 1609.34,
-        'time': 600,
-        'elevation': 0.0,
-    }]
+@pytest.mark.parametrize('type, heading, one, two', [
+    ('Run', 'Runs', '1 Run', '2 Runs'),
+    ('Workout', 'Workouts', '1 Workout', '2 Workouts'),
+    ('Rowing', 'Rowing', '1 Rowing', '2 Rowing'),
+    ('WeightTraining', 'Weight Training', '1 Weight Training', '2 Weight Training'),
+    ('StairStepper', 'Stair Stepper', '1 Stair Stepper', '2 Stair Stepper'),
+])
+def test_type_names_read_naturally(type, heading, one, two):
+    single = _report(_activity(type=type)).body
+    assert f'<h2>{heading}</h2>' in single
+    assert f'— {one}</p>' in single
 
-    report = format_weekly_report(activities, start_date='2026-02-17', end_date='2026-02-23')
-    assert "1.00 mi" in report
-
-
-def test_converts_meters_to_feet():
-    """Converts elevation from meters to feet (× 3.281)."""
-    activities = [{
-        'activity_id': 1,
-        'name': 'Test Hike',
-        'local_date': '2026-02-17',
-        'type': 'Hike',
-        'distance': 5000.0,
-        'time': 3600,
-        'elevation': 304.8,
-    }]
-
-    report = format_weekly_report(activities, start_date='2026-02-17', end_date='2026-02-23')
-    assert "1,000 ft" in report
+    assert f'— {two}</p>' in _report(_activity(type=type)).body
 
 
-def test_formats_time_hours_and_minutes():
-    """Formats time: '1h 30m' for 5400s."""
-    activities = [{
-        'activity_id': 1,
-        'name': 'Long Run',
-        'local_date': '2026-02-17',
-        'type': 'Run',
-        'distance': 5000.0,
-        'time': 5400,
-        'elevation': 0.0,
-    }]
+def test_totals_add_up_the_week():
+    body = _report(
+        _activity(miles=5, seconds=2700),
+        _activity(miles=3, seconds=2700),
+        _activity(type='Hike', miles=2, seconds=3600),
+    ).body
 
-    report = format_weekly_report(activities, start_date='2026-02-17', end_date='2026-02-23')
-    assert "1h 30m" in report
-
-
-def test_formats_time_minutes_only():
-    """Formats time: '30m' for 1800s (no hours shown)."""
-    activities = [{
-        'activity_id': 1,
-        'name': 'Short Run',
-        'local_date': '2026-02-17',
-        'type': 'Run',
-        'distance': 3000.0,
-        'time': 1800,
-        'elevation': 0.0,
-    }]
-
-    report = format_weekly_report(activities, start_date='2026-02-17', end_date='2026-02-23')
-    assert "30m" in report
-    assert "0h" not in report
-
-
-def test_summary_with_total_and_type_counts():
-    """Summary groups by type: '2 Runs, 1 Hike'."""
-    report = format_weekly_report(
-        _sample_activities(),
-        start_date='2026-02-17',
-        end_date='2026-02-23',
-    )
-
-    assert "2 Runs" in report
-    assert "1 Hike" in report
-
-
-def test_empty_activities():
-    """Empty activities → 'No activities this week.'."""
-    report = format_weekly_report(
-        [],
-        start_date='2026-02-17',
-        end_date='2026-02-23',
-    )
-
-    assert "No activities this week." in report
-
-
-def test_shows_the_activity_date():
-    activities = [dict(_sample_activities()[0], local_date='2026-03-01')]
-
-    report = format_weekly_report(activities, start_date='2026-02-23', end_date='2026-03-01')
-
-    assert "Sun 03/01" in report
+    assert '<strong>Totals</strong>: 10.00 mi, 2h 30m — 2 Runs, 1 Hike</p>' in body

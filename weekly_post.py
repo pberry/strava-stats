@@ -6,9 +6,9 @@ import sys
 import time
 import sqlite3
 from sync import sync_activities, describe
-from database import get_individual_activities, _init_database
+from database import _init_database
 from activity_calendar import requested_week, format_date_range
-from weekly_report import format_weekly_report
+from weekly_report import build_weekly_report
 from wordpress import create_post, load_wp_credentials
 
 
@@ -62,23 +62,15 @@ def main(env_file='.env', db_path='strava.db', post_to_wordpress=False, day=None
         for text in describe(result):
             print(text, file=sys.stderr)
 
-        activities = get_individual_activities(
-            start_date=start_date,
-            end_date=end_date,
-            db_path=db_path,
-        )
+        report = build_weekly_report(start_date, end_date, db_path=db_path)
 
-        if not activities:
+        if report is None:
             print(f"No activities found for {format_date_range(start_date, end_date)}. Skipping post.")
             return 0
 
-        report = format_weekly_report(activities, start_date=start_date, end_date=end_date)
-
-        title = f"Weekly Activities: {format_date_range(start_date, end_date)}"
-
         if not post_to_wordpress:
-            print(f"Title: {title}")
-            print(report)
+            print(f"Title: {report.title}")
+            print(report.body)
             return 0
 
         wp_creds = load_wp_credentials(env_file=env_file)
@@ -87,8 +79,8 @@ def main(env_file='.env', db_path='strava.db', post_to_wordpress=False, day=None
             wp_url=wp_creds['wp_url'],
             username=wp_creds['username'],
             app_password=wp_creds['app_password'],
-            title=title,
-            content=report,
+            title=report.title,
+            content=report.body,
         )
 
         _update_last_post_time(int(time.time()), db_path=db_path)

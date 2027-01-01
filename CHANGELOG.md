@@ -8,12 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The weekly report body no longer repeats the post title as a heading ([#7](https://github.com/pberry/strava-stats/issues/7))
+- Zero distance and elevation are left out of the report
+- Type names read naturally, such as "Weight Training" instead of "WeightTrainings"
 - Activities count on the date where you did them, not the Pacific date ([#5](https://github.com/pberry/strava-stats/issues/5))
 - A plain `weekly_post.py` run on Monday or Tuesday reports the previous week
 - `--week N` means the most recent ISO week N that has started
 - `--date` replaces `--start-date` and reports the week containing that day
 
 ### Fixed
+- Activity names are HTML-escaped in the weekly report
 - A bad week number or date gives a short error instead of a traceback
 - Date ranges spanning two years show both
 
