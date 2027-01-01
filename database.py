@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+METERS_PER_MILE = 1609.34
 
 # SQL for an activity's date: the calendar date where the athlete was.
 # Strava always sends start_date_local; the UTC date is a fallback.

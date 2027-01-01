@@ -216,12 +216,10 @@ strava-stats/
 ├── credentials.py       # Reads and saves the logins in .env
 ├── strava_api.py        # Strava API client
 ├── database.py          # SQLite database operations
-├── activity_report.py   # Activity miles calculator
-├── combined_report.py   # Multi-activity report formatter
+├── yearly_report.py     # Yearly activity report formatter
 ├── weekly_report.py     # Weekly activity report formatter
 ├── activity_calendar.py # Week and date rules
 ├── wordpress.py         # WordPress REST API client
-├── markdown_formatter.py # Markdown output formatting
 ├── test_*.py            # Test files
 ├── requirements.txt     # Python dependencies
 ├── .env                 # Configuration (not in git)

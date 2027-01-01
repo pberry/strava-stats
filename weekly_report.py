@@ -6,9 +6,8 @@ from datetime import date
 from html import escape
 
 from activity_calendar import format_date_range
-from database import get_activities
+from database import METERS_PER_MILE, get_activities
 
-METERS_PER_MILE = 1609.34
 METERS_TO_FEET = 3.281
 
 # Types that take an "s"; any other type reads the same in the plural
