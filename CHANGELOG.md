@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- The yearly report includes every activity type, not only hikes, runs and walks ([#16](https://github.com/pberry/strava-stats/issues/16))
+- The yearly report includes every activity type, not only hikes, runs and walks, except "Workout" ([#16](https://github.com/pberry/strava-stats/issues/16))
 
 ### Fixed
 - `report.py` with no year uses Pacific time for "this year", as the weekly report does for "today"

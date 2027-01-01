@@ -135,7 +135,7 @@ python report.py 2024
 ```
 
 The report includes:
-- Total miles and counts for every activity type: Hikes, Runs and Walks first, then the rest alphabetically. Miles are left out when there are none
+- Total miles and counts for every activity type: Hikes, Runs and Walks first, then the rest alphabetically. Miles are left out when there are none. Types in `EXCLUDED_TYPES` in `yearly_report.py` (currently Workout) are skipped
 - Monthly breakdown for each activity type
 - Markdown formatting ready for WordPress or other platforms
 

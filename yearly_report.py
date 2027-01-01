@@ -5,6 +5,9 @@ from database import METERS_PER_MILE, get_activities
 # These types come first; the rest follow alphabetically
 LEADING_TYPES = ['Hike', 'Run', 'Walk']
 
+# Types left out of the report, mostly activities recorded by mistake
+EXCLUDED_TYPES = {'Workout'}
+
 MONTHS = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'
@@ -16,12 +19,13 @@ def build_yearly_report(year, db_path='strava.db'):
     activities = get_activities(
         start_date=f'{year}-01-01', end_date=f'{year}-12-31', db_path=db_path)
 
-    if not activities:
-        return None
-
     by_type = {}
     for activity in activities:
-        by_type.setdefault(activity.type, []).append(activity)
+        if activity.type not in EXCLUDED_TYPES:
+            by_type.setdefault(activity.type, []).append(activity)
+    if not by_type:
+        return None
+
     order = [t for t in LEADING_TYPES if t in by_type]
     order += sorted(by_type.keys() - set(LEADING_TYPES))
 

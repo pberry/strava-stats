@@ -20,7 +20,7 @@ _Avoid_: UTC date, Pacific date
 Monday through Sunday of Activity dates, numbered by the ISO week calendar.
 
 **Yearly report**:
-The text about one calendar year's Activities by Activity date: totals and a monthly breakdown for each activity type.
+The text about one calendar year's Activities by Activity date: totals and a monthly breakdown for each activity type, apart from excluded types.
 _Avoid_: Summary, activity report
 
 **Weekly report**:

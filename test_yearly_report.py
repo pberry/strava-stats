@@ -72,6 +72,21 @@ def test_leaves_out_miles_when_there_are_none():
     )
 
 
+def test_leaves_out_excluded_types():
+    apply_sync([
+        _activity(1, '2025-01-05', 'Workout', 1),
+        _activity(2, '2025-01-06', 'Run', 4),
+    ])
+
+    assert 'Workout' not in build_yearly_report(2025)
+
+
+def test_a_year_with_only_excluded_types():
+    apply_sync([_activity(1, '2025-01-05', 'Workout', 1)])
+
+    assert build_yearly_report(2025) is None
+
+
 def test_a_year_with_no_activities():
     apply_sync([_activity(1, '2024-06-01', 'Run', 4)])
 
