@@ -144,11 +144,14 @@ Example output:
 # 2024 Activity Report
 
 ## Hikes
-**Total:** 156.2 miles across 24 hikes
+
+- **Total Miles:** 156.2
+- **Total Hikes:** 24
 
 ### Monthly Breakdown
-- January: 12.3 miles (2 hikes)
-- February: 15.7 miles (3 hikes)
+
+- **January:** 12.3 miles (2 hikes)
+- **February:** 5.7 miles (1 hike)
 ...
 ```
 

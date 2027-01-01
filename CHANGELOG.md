@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- The yearly report says "1 hike", keeps totals and months on separate lines as bullet lists, and no longer includes the "Generating" status line ([#14](https://github.com/pberry/strava-stats/issues/14))
 - A sync that fails while saving leaves the local database as it was, and database connections are closed after use ([#11](https://github.com/pberry/strava-stats/issues/11))
 
 ### Removed

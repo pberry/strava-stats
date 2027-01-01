@@ -19,7 +19,8 @@ def main(argv=None):
     else:
         year = datetime.datetime.now().year
 
-    print(f'Generating activity report for {year}...\n')
+    # stderr keeps stdout to the report itself
+    print(f'Generating activity report for {year}...\n', file=sys.stderr)
 
     try:
         report = build_yearly_report(year)

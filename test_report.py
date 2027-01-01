@@ -15,7 +15,9 @@ def test_prints_the_report_for_the_year_given(capsys):
 
     assert main(['2025']) == 0
 
-    assert '# 2025 Activity Report' in capsys.readouterr().out
+    captured = capsys.readouterr()
+    assert captured.out.startswith('# 2025 Activity Report')
+    assert 'Generating' in captured.err
 
 
 def test_says_when_there_is_nothing_to_report(capsys):
