@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Date filters now use local (`America/Los_Angeles`) day boundaries instead of UTC, so evening activities land in the correct day and week
+
 ### Changed
 - `weekly_post.py` now prints the report to stdout by default; posting to WordPress requires the new `--post-to-wordpress` flag (previously posting was the default, gated by an opt-in `--dry-run`)
 - Weekly report output is now HTML (generated directly by `weekly_report.py`), grouped under an `<h2>` heading per activity type, instead of a flat markdown list

@@ -1,10 +1,15 @@
 """Query engine for filtering and aggregating activities."""
 import sqlite3
-from database import _init_database
+from database import _init_database, local_date_to_utc_boundaries
 
 
-def query_activities(activity_type=None, start_date=None, end_date=None, db_path='strava.db'):
-    """Query activities with filters and return aggregated metrics."""
+def query_activities(activity_type=None, start_date=None, end_date=None,
+                     timezone='America/Los_Angeles', db_path='strava.db'):
+    """Query activities with filters and return aggregated metrics.
+
+    Date boundaries are interpreted in the given timezone and converted to UTC
+    for comparison against stored UTC timestamps.
+    """
     _init_database(db_path)
 
     query = "SELECT COUNT(*), SUM(distance), SUM(time), SUM(elevation) FROM activities WHERE 1=1"
@@ -15,12 +20,14 @@ def query_activities(activity_type=None, start_date=None, end_date=None, db_path
         params.append(activity_type)
 
     if start_date:
+        utc_start, _ = local_date_to_utc_boundaries(start_date, timezone)
         query += " AND date >= ?"
-        params.append(start_date)
+        params.append(utc_start)
 
     if end_date:
-        query += " AND date <= ?"
-        params.append(end_date)
+        _, utc_end = local_date_to_utc_boundaries(end_date, timezone)
+        query += " AND date < ?"
+        params.append(utc_end)
 
     try:
         with sqlite3.connect(db_path) as conn:
