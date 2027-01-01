@@ -1,7 +1,7 @@
 """Tests for generic activity miles report."""
 import os
 import tempfile
-from database import save_activities
+from database import apply_sync
 from activity_report import calculate_activity_miles
 
 
@@ -41,7 +41,7 @@ def test_calculate_activity_miles_works_for_runs():
             }
         ]
 
-        save_activities(activities, db_path=db_path)
+        apply_sync(activities, db_path=db_path)
 
         result = calculate_activity_miles(year=2025, activity_type='Run', db_path=db_path)
 

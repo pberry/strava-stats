@@ -6,10 +6,7 @@ from dataclasses import dataclass, field
 import requests
 from strava_api import fetch_activities
 from credentials import strava_access_token
-from database import (
-    save_activities, delete_activities, get_activities_started_after,
-    get_last_sync, update_last_sync,
-)
+from database import apply_sync, get_activities_started_after, get_last_sync
 
 # Every sync re-reads this far back from the previous one, so late uploads
 # and edits are picked up
@@ -47,9 +44,8 @@ def sync_activities(db_path='strava.db', fetch=None, env_file='.env'):
     if len(missing) > MAX_REMOVALS:
         missing, held_back = [], missing
 
-    save_activities(activities, db_path=db_path)
-    delete_activities([a.id for a in missing], db_path=db_path)
-    update_last_sync(started, db_path=db_path)
+    apply_sync(activities, removed_ids=[a.id for a in missing],
+               synced_at=started, db_path=db_path)
 
     return SyncResult(fetched=len(activities), removed=missing, held_back=held_back)
 

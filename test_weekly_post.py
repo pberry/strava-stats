@@ -4,13 +4,13 @@ from unittest.mock import patch
 
 import pytest
 
-from database import Activity, save_activities
+from database import Activity, apply_sync
 from sync import SyncResult
 from weekly_post import main
 
 @pytest.fixture(autouse=True)
 def stored_activity():
-    save_activities([{
+    apply_sync([{
         'id': 1, 'name': 'Morning Run', 'type': 'Run',
         'start_date': '2026-03-24T14:00:00Z', 'start_date_local': '2026-03-24T07:00:00Z',
         'distance': 5000.0, 'moving_time': 1800, 'total_elevation_gain': 50.0,

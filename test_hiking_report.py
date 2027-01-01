@@ -1,7 +1,7 @@
 """Tests for hiking miles report."""
 import os
 import tempfile
-from database import save_activities
+from database import apply_sync
 from hiking_report import calculate_hiking_miles
 
 
@@ -41,7 +41,7 @@ def test_calculate_hiking_miles_converts_meters_to_miles():
             }
         ]
 
-        save_activities(activities, db_path=db_path)
+        apply_sync(activities, db_path=db_path)
 
         # Calculate hiking miles for 2025
         result = calculate_hiking_miles(year=2025, db_path=db_path)
@@ -90,7 +90,7 @@ def test_calculate_hiking_miles_includes_monthly_breakdown():
             }
         ]
 
-        save_activities(activities, db_path=db_path)
+        apply_sync(activities, db_path=db_path)
 
         result = calculate_hiking_miles(year=2025, db_path=db_path)
 

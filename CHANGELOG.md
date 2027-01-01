@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A sync that fails while saving leaves the local database as it was, and database connections are closed after use ([#11](https://github.com/pberry/strava-stats/issues/11))
+
 ### Removed
 - The `last_post_time` record, which was written after posting but never read. Posting the same week twice still publishes two posts ([#12](https://github.com/pberry/strava-stats/issues/12))
 

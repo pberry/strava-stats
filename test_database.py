@@ -1,7 +1,9 @@
 """Tests for the local database, through its interface."""
 import pytest
 
-from database import Activity, get_activities, get_activities_started_after, save_activities
+from database import (
+    Activity, apply_sync, get_activities, get_activities_started_after, get_last_sync,
+)
 
 
 def _activity(activity_id, start_utc, start_local=None, name='Outing', activity_type='Run'):
@@ -20,7 +22,7 @@ def _names(activities):
 
 @pytest.fixture
 def trip():
-    save_activities([
+    apply_sync([
         # Monday morning in Copenhagen, still Sunday in California
         _activity(1, '2026-06-22T04:15:00Z', '2026-06-22T06:15:00Z', 'Denmark'),
         # Sunday evening in California, already Monday in UTC
@@ -45,14 +47,14 @@ def test_filters_by_type(trip):
 
 
 def test_activity_date_falls_back_to_the_utc_date():
-    save_activities([_activity(1, '2026-02-17T18:30:00Z')])
+    apply_sync([_activity(1, '2026-02-17T18:30:00Z')])
 
     assert get_activities()[0].activity_date == '2026-02-17'
 
 
-def test_saving_again_replaces_the_activity():
-    save_activities([_activity(1, '2026-02-17T18:30:00Z', name='Before')])
-    save_activities([_activity(1, '2026-02-17T18:30:00Z', name='After')])
+def test_applying_again_replaces_the_activity():
+    apply_sync([_activity(1, '2026-02-17T18:30:00Z', name='Before')])
+    apply_sync([_activity(1, '2026-02-17T18:30:00Z', name='After')])
 
     assert _names(get_activities()) == ['After']
 
@@ -61,3 +63,25 @@ def test_started_after_compares_start_time(trip):
     # 2026-06-22T03:00:00Z, between the two starts
     assert _names(get_activities_started_after(1782097200)) == ['Denmark']
     assert _names(get_activities_started_after(None)) == ['Home', 'Denmark']
+
+
+def test_applies_saves_removals_and_sync_time_together(trip):
+    apply_sync([_activity(3, '2026-06-23T10:00:00Z', name='New')],
+               removed_ids=[2], synced_at=1782200000)
+
+    assert _names(get_activities()) == ['Denmark', 'New']
+    assert get_last_sync() == 1782200000
+
+
+@pytest.mark.parametrize('activities, removed_ids', [
+    # the second activity is missing its fields
+    ([_activity(3, '2026-06-23T10:00:00Z'), {'id': 4}], [2]),
+    # the saves succeed, then a removal fails
+    ([_activity(3, '2026-06-23T10:00:00Z')], [2, object()]),
+])
+def test_a_failed_apply_changes_nothing(trip, activities, removed_ids):
+    with pytest.raises(RuntimeError):
+        apply_sync(activities, removed_ids=removed_ids, synced_at=1782200000)
+
+    assert _names(get_activities()) == ['Home', 'Denmark']
+    assert get_last_sync() is None

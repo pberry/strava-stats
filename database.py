@@ -89,17 +89,6 @@ def _extract_activity_fields(activity):
     )
 
 
-def save_activities(activities, db_path='strava.db'):
-    """Save activities to database (upsert by activity_id)."""
-    with _connect(db_path) as conn:
-        for activity in activities:
-            conn.execute('''
-                INSERT OR REPLACE INTO activities
-                (activity_id, date, type, distance, time, elevation, json_payload)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            ''', _extract_activity_fields(activity))
-
-
 def get_activities(start_date=None, end_date=None, activity_type=None,
                    db_path='strava.db'):
     """Return Activities, optionally filtered, in the order they started.
@@ -123,13 +112,6 @@ def get_activities_started_after(after, db_path='strava.db'):
     return _select_activities(db_path, ["date > ?"], [since])
 
 
-def delete_activities(activity_ids, db_path='strava.db'):
-    """Delete activities by activity_id."""
-    with _connect(db_path) as conn:
-        conn.executemany('DELETE FROM activities WHERE activity_id = ?',
-                         [(activity_id,) for activity_id in activity_ids])
-
-
 def get_last_sync(db_path='strava.db'):
     """Get timestamp of last successful sync."""
     with _connect(db_path) as conn:
@@ -138,9 +120,21 @@ def get_last_sync(db_path='strava.db'):
     return None if row is None else int(row[0])
 
 
-def update_last_sync(timestamp, db_path='strava.db'):
-    """Update timestamp of last successful sync."""
+def apply_sync(activities, removed_ids=(), synced_at=None, db_path='strava.db'):
+    """Apply a sync's changes, either all of them or none.
+
+    activities are Strava payloads, added or replaced by id. synced_at is the
+    Unix time to record as the last sync, if given.
+    """
     with _connect(db_path) as conn:
-        conn.execute(
-            "INSERT OR REPLACE INTO sync_metadata (key, value) VALUES ('last_sync', ?)",
-            (str(timestamp),))
+        conn.executemany('''
+            INSERT OR REPLACE INTO activities
+            (activity_id, date, type, distance, time, elevation, json_payload)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ''', [_extract_activity_fields(activity) for activity in activities])
+        conn.executemany('DELETE FROM activities WHERE activity_id = ?',
+                         [(activity_id,) for activity_id in removed_ids])
+        if synced_at is not None:
+            conn.execute(
+                "INSERT OR REPLACE INTO sync_metadata (key, value) VALUES ('last_sync', ?)",
+                (str(synced_at),))

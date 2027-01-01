@@ -246,10 +246,9 @@ pytest -v
 
 The SQLite database (`strava.db`) contains:
 
-- `activities` table: Stores activity metadata and full JSON payload
-  - Indexed by `activity_id` (Strava's unique ID)
-  - Includes: name, type, distance, moving_time, elapsed_time, elevation_gain, start_date
-  - Full activity JSON stored in `json_data` column
+- `activities` table: one row per activity
+  - `activity_id` (Strava's unique ID), `date` (start time in UTC), `type`, `distance` (meters), `time` (moving seconds), `elevation` (meters)
+  - Full activity JSON in `json_payload`, which holds the name and local start date
 
 - `sync_metadata` table: Tracks sync state
   - `last_sync`: Unix timestamp of last successful sync
