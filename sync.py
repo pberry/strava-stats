@@ -5,7 +5,7 @@ import time
 from dataclasses import dataclass, field
 import requests
 from strava_api import fetch_activities
-from token_manager import get_access_token
+from credentials import strava_access_token
 from database import (
     save_activities, delete_activities, get_activities_started_after,
     get_last_sync, update_last_sync,
@@ -58,7 +58,7 @@ def _strava(env_file):
     """Return a fetch function backed by the real Strava API."""
     def fetch(after=None):
         try:
-            token = get_access_token(env_file=env_file)
+            token = strava_access_token(env_file=env_file)
             return fetch_activities(access_token=token, after=after)
         except requests.RequestException as e:
             raise RuntimeError(f"Could not reach Strava: {e}")

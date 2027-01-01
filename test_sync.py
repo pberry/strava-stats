@@ -147,7 +147,7 @@ def test_long_gap_between_syncs_leaves_no_hole(strava, run_sync):
 
 
 def test_real_strava_uses_a_refreshed_token_and_reports_network_errors():
-    with patch('sync.get_access_token', return_value='fresh') as mock_token:
+    with patch('sync.strava_access_token', return_value='fresh') as mock_token:
         with patch('sync.fetch_activities', side_effect=requests.ConnectionError('offline')) as mock_fetch:
             with pytest.raises(RuntimeError, match='offline'):
                 sync_activities(db_path='strava.db', env_file='my.env')

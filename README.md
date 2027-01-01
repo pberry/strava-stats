@@ -58,8 +58,6 @@ pip install -r requirements.txt
 ```bash
 STRAVA_CLIENT_ID=your_client_id_here
 STRAVA_CLIENT_SECRET=your_client_secret_here
-STRAVA_ACCESS_TOKEN=
-STRAVA_REFRESH_TOKEN=
 ```
 
 2. Run the authorization script to get your access tokens:
@@ -92,11 +90,10 @@ The `authorize.py` script will guide you through the OAuth process:
 
 Strava access tokens expire after 6 hours. This project handles token refresh automatically:
 
-- **Automatic Refresh**: The `.env` file is automatically updated when tokens are refreshed
-- **Manual Refresh**: If needed, you can manually refresh tokens:
-  ```bash
-  python refresh.py
-  ```
+- **Automatic Refresh**: sync and the weekly post refresh the token when needed and save it to `.env`, which is then readable only by you
+- **Revoked token**: if Strava rejects the refresh token, run `python authorize.py` again
+
+Logins are read from `.env` only; variables set in your shell are ignored.
 
 You typically won't need to run the authorization process again unless you:
 - Delete your `.env` file
@@ -213,12 +210,11 @@ The script:
 ```
 strava-stats/
 ├── authorize.py          # OAuth authorization CLI
-├── refresh.py           # Token refresh CLI (superseded by token_manager)
 ├── sync.py              # Activity sync CLI
 ├── report.py            # Report generation CLI
 ├── weekly_post.py       # Weekly blog post CLI (cron entry point)
-├── auth.py              # OAuth token management
-├── token_manager.py     # Smart token refresh with expiry tracking
+├── auth.py              # Strava OAuth calls
+├── credentials.py       # Reads and saves the logins in .env
 ├── strava_api.py        # Strava API client
 ├── database.py          # SQLite database operations
 ├── activity_report.py   # Activity miles calculator

@@ -1,5 +1,5 @@
 """Tests for the weekly post command. Only Strava and WordPress are faked."""
-import os
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -7,13 +7,6 @@ import pytest
 from database import save_activities
 from sync import SyncResult
 from weekly_post import main, _get_last_post_time
-
-WP_ENV = {
-    'WP_URL': 'https://blog.example.com',
-    'WP_USERNAME': 'someone',
-    'WP_APP_PASSWORD': 'xxxx',
-}
-
 
 @pytest.fixture(autouse=True)
 def stored_activity():
@@ -33,9 +26,10 @@ def sync():
 @pytest.fixture(autouse=True)
 def wordpress():
     link = {'id': 42, 'link': 'https://blog.example.com/?p=42'}
-    with patch.dict(os.environ, WP_ENV):
-        with patch('weekly_post.create_post', return_value=link) as fake:
-            yield fake
+    Path('.env').write_text(
+        'WP_URL=https://blog.example.com\nWP_USERNAME=someone\nWP_APP_PASSWORD=xxxx\n')
+    with patch('weekly_post.create_post', return_value=link) as fake:
+        yield fake
 
 
 def test_prints_the_report_without_posting_by_default(wordpress, capsys):
