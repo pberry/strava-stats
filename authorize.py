@@ -4,20 +4,16 @@
 This script helps you authorize the app with the correct scopes
 to read activity data from Strava.
 """
-import os
-from dotenv import load_dotenv
-from auth import exchange_code_for_tokens, update_env_tokens
+from auth import exchange_code_for_tokens
+from credentials import strava_app, save_strava_tokens
 
 
 def main():
     """Run interactive OAuth authorization flow."""
-    load_dotenv()
-
-    client_id = os.getenv('STRAVA_CLIENT_ID')
-    client_secret = os.getenv('STRAVA_CLIENT_SECRET')
-
-    if not client_id or not client_secret:
-        print('✗ Error: STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET must be set in .env')
+    try:
+        client_id, client_secret = strava_app()
+    except RuntimeError as e:
+        print(f'✗ Error: {e}')
         return 1
 
     # Construct authorization URL with activity:read scope
@@ -61,14 +57,12 @@ def main():
 
     try:
         token_data = exchange_code_for_tokens(client_id, client_secret, auth_code)
-        access_token = token_data['access_token']
-        refresh_token = token_data['refresh_token']
 
         print('✓ Token exchange successful')
         print()
         print('Updating .env file with new tokens...')
 
-        update_env_tokens(access_token, refresh_token)
+        save_strava_tokens(token_data)
 
         print('✓ .env file updated')
         print()

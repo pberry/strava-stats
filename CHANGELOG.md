@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Logins are read from `.env` only, not from shell variables ([#9](https://github.com/pberry/strava-stats/issues/9))
+- Saving tokens replaces `.env` in one step and makes it readable only by you
 - The weekly report body no longer repeats the post title as a heading ([#7](https://github.com/pberry/strava-stats/issues/7))
 - Zero distance and elevation are left out of the report
 - Type names read naturally, such as "Weight Training" instead of "WeightTrainings"
@@ -17,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--date` replaces `--start-date` and reports the week containing that day
 
 ### Fixed
+- `authorize.py` saves the token expiry and no longer needs empty token lines in `.env`
+- Appending to a `.env` with no final newline no longer corrupts the last value
+- Network failures and rejected tokens give a short error
 - Activity names are HTML-escaped in the weekly report
 - A bad week number or date gives a short error instead of a traceback
 - Date ranges spanning two years show both
@@ -34,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Date filters now use local (`America/Los_Angeles`) day boundaries instead of UTC, so evening activities land in the correct day and week
 
 ### Removed
+- `refresh.py` and `refresh_tokens.py`; tokens refresh automatically
 - `STRAVA_SYNC_LOOKBACK_SECONDS`, which had no effect when set in `.env`
 
 ## [0.3.0] - 2026-02-28

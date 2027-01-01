@@ -9,7 +9,8 @@ from sync import sync_activities, describe
 from database import _init_database
 from activity_calendar import requested_week, format_date_range
 from weekly_report import build_weekly_report
-from wordpress import create_post, load_wp_credentials
+from wordpress import create_post
+from credentials import wordpress_login
 
 
 def _get_last_post_time(db_path='strava.db'):
@@ -73,7 +74,7 @@ def main(env_file='.env', db_path='strava.db', post_to_wordpress=False, day=None
             print(report.body)
             return 0
 
-        wp_creds = load_wp_credentials(env_file=env_file)
+        wp_creds = wordpress_login(env_file=env_file)
 
         result = create_post(
             wp_url=wp_creds['wp_url'],

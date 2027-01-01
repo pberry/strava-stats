@@ -31,5 +31,6 @@ def test_exchange_code_for_tokens_returns_token_data():
             'client_secret': 'test_secret',
             'code': 'auth_code_789',
             'grant_type': 'authorization_code'
-        }
+        },
+        timeout=30
     )
