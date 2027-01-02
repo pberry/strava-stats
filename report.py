@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print the yearly report for hikes, runs and walks."""
+"""Print the yearly report."""
 import sys
 
 from activity_calendar import current_date
